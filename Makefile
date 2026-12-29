@@ -20,11 +20,14 @@ all: ps5-memcard.elf
 
 # The page and three.js are embedded with .incbin (see main.c), so no xxd is needed.
 # The 3D icon code is kept in its own file and inlined into the page here.
-# assets/cards.json (frame data for browsers without WebGL) is inlined the same way.
-build/ui.html: src/ui.html src/card3d.js assets/cards.json Makefile
+# assets/cards.json (frame data for browsers without WebGL) and the font are inlined the same way.
+build/ui.html: src/ui.html src/card3d.js assets/cards.json assets/rubik.woff2 Makefile
 	@mkdir -p build
+	{ printf '@font-face{font-family:Rubik;font-weight:300 900;src:url(data:font/woff2;base64,'; \
+	  base64 < assets/rubik.woff2 | tr -d '\n'; echo ") format('woff2')}"; } > build/font.css
 	sed -e 's/__VERSION__/v$(VERSION)/g' -e '/__CARD3D__/{r src/card3d.js' -e 'd' -e '}' \
-	    -e '/__CARDS_JSON__/{r assets/cards.json' -e 'd' -e '}' $< > $@
+	    -e '/__CARDS_JSON__/{r assets/cards.json' -e 'd' -e '}' \
+	    -e '/__FONT__/{r build/font.css' -e 'd' -e '}' $< > $@
 
 # three.js is served by the payload itself (the page must work without internet),
 # gzipped to keep the ELF small.
