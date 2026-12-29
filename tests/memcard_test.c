@@ -98,8 +98,10 @@ static int running_title(char *out, size_t size) {
     snprintf(out, size, "%s", g_running);
     return g_running[0] != 0;
 }
+static const char *g_installed = "", *g_installed_name = "";
 static void title_name(const char *id, char *out, size_t size) {
-    snprintf(out, size, "%s", !strcmp(id, "PPSA01234") ? "Astro's \"Test\" Room" : "");
+    snprintf(out, size, "%s", !strcmp(id, "PPSA01234") ? "Astro's \"Test\" Room"
+                              : !strcmp(id, g_installed) ? g_installed_name : "");
 }
 static void user_name(const char *uid, char *out, size_t size) {
     snprintf(out, size, "%s", !strcmp(uid, "10000000") ? "heyde" : "guest");
@@ -561,6 +563,56 @@ int main(void) {
     CHECK(strstr(st, "\"drives\":[]") && strstr(st, "\"present\":false,\"count\":0"));
     CHECK(strstr(call("GET", "/api/mc/console", NULL), "\"state\":\"no_card\",\"backed_at\":0,\"cards\":[]"));
     CHECK(strstr(call("POST", "/api/mc/backup?all=1", NULL), "No USB drive"));
+
+    printf("22. the card remembers the names of games that are not installed any more\n");
+#define TITLES P("usb0/memcard/titles.tsv")
+#define GONE P("home/10000000/savedata_prospero/PPSA05555/sdimg_GONE")
+#define NAMED(id, name) "\"title_id\":\"" id "\",\"title_name\":\"" name "\""
+    g_mounted[0] = 1;
+    mc_tick();
+    CHECK(strstr(slurp(TITLES, &n), "\nPPSA01234\tAstro's \"Test\" Room\n"));
+    CHECK(!strstr(slurp(TITLES, &n), "CUSA00001")); /* never had a name */
+    g_installed = "PPSA05555";
+    g_installed_name = "Old\tname";
+    put(GONE, "\x02gone", 5, g_clock - 1000);
+    call("POST", "/api/mc/backup?all=1", NULL);
+    mc_tick();
+    CHECK(strstr(slurp(TITLES, &n), "\nPPSA05555\tOld name\n"));
+    g_installed_name = "New name"; /* renamed by an update: replaced, not added twice */
+    put(GONE, "\x02gone2", 6, g_clock - 900);
+    call("POST", "/api/mc/backup?all=1", NULL);
+    mc_tick();
+    CHECK(strstr(slurp(TITLES, &n), "\nPPSA05555\tNew name\n") && !strstr(slurp(TITLES, &n), "Old name"));
+    CHECK(strstr(slurp(TITLES, &n), "\nPPSA01234\t"));
+
+    g_installed = ""; /* the game is deleted, the console still has the save */
+    CHECK(strstr(call("GET", "/api/mc/console", NULL), NAMED("PPSA05555", "New name")));
+    CHECK(strstr(call("GET", "/api/mc/card", NULL), NAMED("PPSA05555", "New name")));
+    put(GONE, "\x02gone33", 7, g_clock - 800); /* copied again without a name: nothing is lost */
+    call("POST", "/api/mc/backup?all=1", NULL);
+    mc_tick();
+    CHECK(same(P("usb0/memcard/10000000/PPSA05555/sdimg_GONE"), "\x02gone33", 7));
+    CHECK(strstr(slurp(TITLES, &n), "\nPPSA05555\tNew name\n"));
+    /* the name outlives the copy, and covers saves put on the card by hand */
+    unlink(GONE);
+    CHECK(strstr(call("POST", "/api/mc/delete?id=10000000%2FPPSA05555%2Fsdimg_GONE", NULL), "\"ok\":true"));
+    g_mounted[0] = 0;
+    mc_tick();
+    put(P("usb0/memcard/10000000/PPSA05555/sdimg_HAND"), "\x02hand", 5, g_clock - 700);
+    put(P("usb0/memcard/10000000/PPSA06666/sdimg_HAND"), "\x02hand", 5, g_clock - 700);
+    g_mounted[0] = 1;
+    mc_tick();
+    card = call("GET", "/api/mc/card", NULL);
+    CHECK(strstr(card, NAMED("PPSA05555", "New name")));
+    CHECK(strstr(card, NAMED("PPSA06666", ""))); /* unknown: the page shows the id */
+
+    /* a card from before titles.tsv: the names are taken from its index */
+    g_mounted[0] = 0;
+    mc_tick();
+    unlink(TITLES);
+    g_mounted[0] = 1;
+    mc_tick();
+    CHECK(strstr(slurp(TITLES, &n), "\nPPSA01234\tAstro's \"Test\" Room\n"));
 
     printf("%d checks, %d failed\n", g_checks, g_failures);
     if (!g_failures) {

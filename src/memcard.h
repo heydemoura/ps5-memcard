@@ -11,6 +11,7 @@
  *
  * Card layout:
  *   <usb>/memcard/index.tsv                      what was backed up and from what
+ *   <usb>/memcard/titles.tsv                     title id -> name of every game backed up so far
  *   <usb>/memcard/label.txt                      optional name of the card
  *   <usb>/memcard/<user id>/profile.txt          name of the profile it came from
  *   <usb>/memcard/<user id>/<TITLE>/<save>       raw save image (same bytes as the console)
