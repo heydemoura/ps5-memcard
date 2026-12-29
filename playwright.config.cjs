@@ -8,7 +8,8 @@ module.exports = defineConfig({
   testDir: './tests',
   testMatch: /.*\.spec\.cjs/,
   timeout: 60000,
-  workers: 1,
+  fullyParallel: true, // every test has its own simulator, folder and port
+  workers: process.env.CI ? 1 : 4,
   reporter: 'list',
   use: {
     browserName: 'chromium',

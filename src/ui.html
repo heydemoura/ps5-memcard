@@ -3,265 +3,332 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MEM//CARD — PS5 saves on a USB memory card</title>
-<meta name="theme-color" content="#05060a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' rx='3' fill='%2339ff9f'/%3E%3C/svg%3E">
+<title>PS5 Memcard</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1h10v11a3 3 0 01-3 3H6a3 3 0 01-3-3z' fill='%238db8ff'/%3E%3Cpath d='M5 8h6v3H5z' fill='%2306152e'/%3E%3C/svg%3E">
+<style>
+/*__FONT__*/
+</style>
 <style>
 :root{
-  --bg:#05060a; --panel:rgba(12,15,23,.94); --line:rgba(120,255,190,.14);
-  --txt:#e6edf3; --mut:#7d8796; --acc:#39ff9f; --acc2:#7c5cff; --acc3:#00d4ff; --err:#ff4d6d; --warn:#ffd166;
-  --mono:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace; --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:dark;
+  --bg:#000; --panel:#15161a; --well:#08090a; --line:#26282e;
+  --txt:#eceef2; --mut:#9a9fab; --acc:#8db8ff; --onacc:#06152e; --err:#ff9a94; --onerr:#2c0503; --warn:#ffc36b;
+  /* raised and pressed-in: one light edge, one dark edge. No blur, so the console's browser keeps up */
+  --up:inset 0 1px 0 rgba(255,255,255,.11),inset 0 -1px 0 rgba(0,0,0,.8);
+  --down:inset 0 2px 5px #000,inset 0 -1px 0 rgba(255,255,255,.07);
+  --w:1120px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
-html,body{min-height:100%}
-body{background:var(--bg);color:var(--txt);font-family:var(--sans);overflow-x:hidden}
-body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-2;
-  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
-  background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 75%)}
-body::after{content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(circle at 20% 15%,rgba(124,92,255,.28),transparent 40%),
-             radial-gradient(circle at 85% 25%,rgba(57,255,159,.18),transparent 38%),
-             radial-gradient(circle at 50% 100%,rgba(0,212,255,.15),transparent 45%)}
+html{-webkit-text-size-adjust:100%}
+body{min-height:100vh;font:400 16px/1.45 Rubik,system-ui,sans-serif;background:var(--bg);color:var(--txt);overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left}
+button:disabled{opacity:.45;cursor:default}
+fieldset{border:0;margin-top:20px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+::selection{background:var(--acc);color:var(--onacc)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 28px;max-width:1180px;margin:auto;font-family:var(--mono);font-size:13px}
-.logo{display:flex;gap:10px;align-items:center;font-weight:800;letter-spacing:.08em}
-.logo i{width:12px;height:12px;border-radius:3px;background:var(--acc);box-shadow:0 0 14px var(--acc)}
-.pill{border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pill b{color:var(--acc)} .pill.off b{color:var(--err)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;white-space:nowrap;font-weight:500;border-radius:14px;background:linear-gradient(#26282e,#1a1b20);box-shadow:var(--up)}
+.btn:hover:not(:disabled){background:linear-gradient(#30333b,#212329)}
+.btn:active:not(:disabled){background:#101114;box-shadow:var(--down)}
+.btn.pri{background:linear-gradient(#a3c6ff,#79a9f7);color:var(--onacc)}
+.btn.pri:hover:not(:disabled){background:linear-gradient(#b5d1ff,#8db8ff)}
+.btn.icon{min-width:44px;padding:0 11px}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;accent-color:var(--acc);flex:none}
+input[type=search],input[type=number],select{height:44px;padding:0 12px;border:0;border-radius:14px;background:var(--well);box-shadow:var(--down);color:var(--txt)}
+input::placeholder{color:var(--mut);opacity:1}
 
-header{text-align:center;padding:34px 20px 22px;max-width:900px;margin:auto}
-.tag{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.2em;color:var(--acc);
-  border:1px solid rgba(57,255,159,.35);background:rgba(57,255,159,.06);padding:6px 14px;border-radius:999px;margin-bottom:20px}
-h1{font-size:clamp(30px,5.4vw,58px);line-height:.98;letter-spacing:-.03em;font-weight:700}
-h1 .grad{background:linear-gradient(90deg,var(--acc),var(--acc3) 50%,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.cursor{display:inline-block;width:.5em;height:.82em;background:var(--acc);vertical-align:-.06em;margin-left:6px}
-.sub{margin-top:16px;color:var(--mut);font-size:16px;line-height:1.5}
-.sub code{font-family:var(--mono);color:var(--txt);background:rgba(255,255,255,.06);padding:2px 6px;border-radius:5px}
+/* ── top bar ── */
+.top{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;min-height:80px;padding:8px max(24px,calc((100vw - var(--w))/2));background:var(--bg)}
+.chip{display:flex;align-items:center;gap:12px;min-width:0;padding-right:14px;border-radius:14px}
+.chip .mc3d{width:49px;height:64px}
+.chip .ct{min-width:0}
+.chip b{display:block;font-size:18px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.chip small{display:block;color:var(--mut);font-size:14px}
+.sides{display:flex;flex:none;padding:4px;border-radius:22px;background:var(--well);box-shadow:var(--down)}
+.sides button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:18px;color:var(--mut);font-weight:500;white-space:nowrap}
+.sides button:hover{color:var(--txt)}
+.sides [aria-pressed=true]{background:linear-gradient(#30333b,#212329);box-shadow:var(--up);color:var(--txt)}
+.sides small{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.tools{display:contents}
+.find{position:relative;flex:0 1 200px;min-width:0;margin-left:auto}
+.find .ic{position:absolute;left:13px;top:12px;opacity:.7}
+.find input{width:100%;padding-left:42px;border-radius:22px}
+.auto{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px}
+.auto i{position:relative;width:46px;height:26px;border-radius:13px;background:#34373f;box-shadow:var(--down);flex:none}
+.auto i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--txt)}
+.auto[aria-checked=true] i{background:var(--acc)}
+.auto[aria-checked=true] i::after{left:23px;background:var(--onacc)}
+.mc3d{display:block;pointer-events:none}
+.mc3d.dim{opacity:.4}
 
-main{max-width:1180px;margin:0 auto;padding:10px 20px 50px;display:grid;grid-template-columns:1.25fr .75fr;gap:20px;align-items:start}
-@media(max-width:900px){main{grid-template-columns:1fr}}
-.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;min-width:0}
-.card::before{content:"";position:absolute;top:-1px;right:-1px;bottom:-1px;left:-1px;border-radius:inherit;padding:1px;pointer-events:none;
-  background:linear-gradient(135deg,rgba(57,255,159,.55),transparent 35%,transparent 65%,rgba(124,92,255,.55));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-.ct{font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--mut);margin-bottom:18px;display:flex;justify-content:space-between;align-items:center}
-.ct span:first-child::before{content:"// ";color:var(--acc)}
-.dots{display:flex;gap:6px} .dots i{width:10px;height:10px;border-radius:50%;background:#333}
-.dots i:nth-child(1){background:#ff5f57}.dots i:nth-child(2){background:#febc2e}.dots i:nth-child(3){background:#28c840}
+/* ── the list: game > user > saves ── */
+main{width:min(var(--w),calc(100vw - 48px));margin:0 auto;padding:20px 0 64px}
+.game{background:linear-gradient(#191a1f,#121317 120px);box-shadow:var(--up);border-radius:26px;padding:16px;margin-bottom:18px}
+.gh{display:flex;align-items:center;gap:16px;padding:0 2px 14px}
+.gh .gt{flex:1;min-width:0}
+.gh h2{font-size:21px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.gh p{color:var(--mut);font-size:14px}
+.art{display:block;width:60px;aspect-ratio:1;flex:none;overflow:hidden;border-radius:15px;background:var(--well)}
+.art img{display:block;width:100%;height:100%;object-fit:cover}
+.art i{display:grid;place-items:center;height:100%;font-style:normal;font-size:12px;color:var(--mut)}
+.us{display:grid;grid-template-columns:150px minmax(0,1fr);background:var(--well);box-shadow:var(--down);border-radius:16px;padding:4px 10px 4px 18px;margin-top:8px}
+.us h3{font-size:16px;font-weight:500;padding-top:20px;overflow-wrap:anywhere}
+.sv{display:grid;grid-template-columns:minmax(0,1fr) 210px 164px;align-items:center;gap:14px;min-height:62px;padding:8px 0}
+.sv+.sv{border-top:1px solid #1b1c20}
+.sv b{display:block;font-weight:500;overflow-wrap:anywhere}
+.sv small{color:var(--mut);font-size:14px}
+.sv small span{display:inline-block;white-space:pre-wrap}
+.state{display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.3;color:var(--mut)}
+.state .ic{width:17px;height:17px}
+.state span{min-width:0;overflow-wrap:anywhere}
+.state.hot{color:var(--warn)}
+.acts{display:flex;gap:8px;justify-content:flex-end}
+.acts .btn.icon{background:none;box-shadow:none;color:var(--mut)}
+.acts .btn.icon:hover{color:var(--txt)}
+.acts .btn.arm{background:var(--err);color:var(--onerr)}
+.acts:has(.arm) .btn:not(.arm){display:none}
+.empty{padding:56px 20px;text-align:center}
+.empty b{font-size:20px;font-weight:600}
+.empty p{color:var(--mut)}
 
-label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.15em;color:var(--mut);margin-bottom:7px}
-input[type=text],input[type=number],select{width:100%;font-family:var(--mono);font-size:15px;color:var(--txt);background:rgba(0,0,0,.45);
-  border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none;transition:.15s}
-input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(57,255,159,.15)}
-select option{background:#0b0e15}
+/* ── dialogs ── */
+dialog{margin:auto;width:min(500px,calc(100vw - 32px));max-height:92vh;padding:26px;border:0;border-radius:26px;background:var(--panel);box-shadow:var(--up);color:var(--txt);overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+dialog h2{font-size:22px;font-weight:600;margin-bottom:14px}
+dialog .x{position:absolute;right:12px;top:12px}
+#imp h2{font-size:16px;color:var(--mut);margin:0}
+.dt{font-size:28px;line-height:1.1;font-weight:700;margin:4px 0 8px;overflow-wrap:anywhere}
+#dMeta{color:var(--mut);overflow-wrap:anywhere}
+legend{font-weight:600;margin:0 0 8px}
+.users{display:grid;gap:8px}
+.users label{display:flex;gap:12px;align-items:center;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.users label:has(:checked){border-color:var(--acc);background:var(--well)}
+.users b{flex:1;font-weight:500;overflow-wrap:anywhere}
+.users small,.hint{color:var(--mut);font-size:14px}
+.prev{display:flex;gap:12px;align-items:center;min-height:44px;margin-top:10px}
+.warn,.err,.hint{margin-top:14px}
+.warn{color:var(--warn)}
+.err{color:var(--err)}
+.dacts{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+.drv{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:12px 0;border-top:1px solid var(--line)}
+.drv .mc3d{width:75px;height:98px;flex:none}
+.drv .di{flex:1;min-width:0}
+.drv b{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.drv small{display:block;color:var(--mut);font-size:14px}
+#setD{width:min(680px,calc(100vw - 32px))}
+.checks label{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.checks b,.nums b{font-weight:500}
+.checks small,.nums small{display:block;color:var(--mut);font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin:22px 0}
+.nums label{display:flex;flex-direction:column}
+.nums input,.nums select{width:100%;margin-top:auto}
+.nums small{margin-bottom:8px}
+#msg{position:fixed;inset:auto;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;width:max-content;max-width:calc(100vw - 32px);margin:0;border:0;padding:12px 18px;border-radius:14px;background:var(--txt);color:#000;font-weight:500;overflow-wrap:anywhere}
+#msg.bad{background:var(--err);color:var(--onerr)}
 
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(222px,1fr));gap:8px;margin-bottom:14px}
-.slot{position:relative;display:flex;gap:10px;align-items:center;text-align:left;font-family:var(--mono);color:var(--txt);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:8px 30px 8px 9px;transition:.15s;min-width:0}
-.slot .st{min-width:0;flex:1}
-.slot canvas.mc3d{flex:0 0 52px;width:52px;height:68px;pointer-events:none}
-.slot canvas.dim{opacity:.4;filter:grayscale(1)}
-button.slot,.slot[role=button]{cursor:pointer}
-.slot b{display:block;font-size:13px;font-weight:800;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slot small{display:block;margin-top:3px;font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slot.on{border-color:var(--acc);box-shadow:0 0 18px rgba(57,255,159,.15)} .slot.on b{color:var(--acc)}
-.slot:focus-visible{outline:2px solid var(--acc3);outline-offset:2px}
-.slot.idle{border-style:dashed;padding-right:9px;flex-wrap:wrap} .slot.idle b{color:var(--mut)}
-.slot.idle .btn{flex:1 0 100%}
-.slot .ren{position:absolute;top:7px;right:7px;width:24px;height:24px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--mut);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.slot .ren:hover{color:var(--acc3);border-color:var(--line)}
-.tabs{display:flex;gap:6px;margin-bottom:14px}
-.tabs button{flex:1;font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 8px;cursor:pointer}
-.tabs button.on{color:var(--acc);border-color:var(--acc);background:rgba(57,255,159,.07)}
-.tabs button b{font-weight:600;opacity:.8}
-.tools{display:flex;gap:10px;margin-bottom:14px}
-.tools input{flex:1;min-width:0}
+/* ── the CD: spins while anything is copied. One layer, turned by the compositor ── */
+#cd{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:20px;border-radius:0;background:rgba(0,0,0,.88);box-shadow:none;outline:0;cursor:progress;text-align:center;overflow:hidden}
+#cd[open]{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#cd::backdrop{background:none}
+body:has(#cd[open]) dialog:not(#cd){opacity:0} /* an open dialog waits underneath, unseen */
+#cd b{margin-top:26px;font-size:24px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+#cd span{min-height:1.5em;color:var(--mut);font-variant-numeric:tabular-nums}
+.disc{position:relative;flex:none;width:200px;height:200px;border-radius:50%;animation:cd 1.1s linear infinite;will-change:transform;
+  background:radial-gradient(circle,transparent 0 14px,#e9edf0 14.5px 17px,rgba(214,221,226,.55) 17.5px 34px,#9aa3aa 34.5px 36px,transparent 36.5px 96px,#c9d0d6 96.5px 98.5px,rgba(214,221,226,.5) 99px),
+    conic-gradient(from 20deg,#dfe4e8,#8fd3e6 6%,#b9a6ee 10%,#f0a9c4 14%,#f7e3a0 18%,#e6eaed 24%,#aab2b9 38%,#dfe4e8 50%,#9fe0c2 56%,#8fc6f0 60%,#c3a8ea 64%,#f4b3ae 68%,#eceff1 75%,#a4acb3 88%,#dfe4e8);
+  -webkit-mask:radial-gradient(circle,transparent 13.5px,#000 14px);mask:radial-gradient(circle,transparent 13.5px,#000 14px)}
+.disc i{position:absolute;inset:38px;border-radius:50%;border:1px solid rgba(255,255,255,.35);box-shadow:0 0 0 18px rgba(255,255,255,.05),0 0 0 19px rgba(255,255,255,.22)}
+@keyframes cd{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.disc{animation:none}}
 
-.btn{font-family:var(--mono);font-weight:800;font-size:13px;letter-spacing:.1em;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;transition:.15s;white-space:nowrap}
-.btn.pri{color:#03130b;background:linear-gradient(90deg,var(--acc),var(--acc3));box-shadow:0 0 28px rgba(57,255,159,.35)}
-.btn.pri:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 0 40px rgba(57,255,159,.55)}
-.btn.sec{color:var(--txt);background:rgba(255,255,255,.05);border:1px solid var(--line)}
-.btn.sec:hover:not(:disabled){border-color:var(--acc3);color:var(--acc3)}
-.btn.sm{font-size:11px;padding:8px 11px;border-radius:9px}
-.btn.danger:hover:not(:disabled){border-color:var(--err);color:var(--err)}
-.btn.arm{border-color:var(--err);color:var(--err)}
-.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
-
-.list{display:flex;flex-direction:column;gap:12px;max-height:640px;overflow:auto;padding-right:4px}
-.list::-webkit-scrollbar,.term::-webkit-scrollbar{width:8px}
-.list::-webkit-scrollbar-thumb,.term::-webkit-scrollbar-thumb{background:rgba(120,255,190,.18);border-radius:8px}
-.game{flex:0 0 auto;border:1px solid var(--line);border-radius:14px;background:rgba(0,0,0,.28);overflow:hidden}
-.ghead{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
-.gicon{flex:0 0 44px;width:44px;height:44px;border-radius:10px;background:rgba(57,255,159,.08);border:1px solid var(--line);
-  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--acc);overflow:hidden}
-.gicon img{width:100%;height:100%;object-fit:cover;display:block}
-.gname{min-width:0;flex:1}
-.gname b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gname small{font-family:var(--mono);font-size:11px;color:var(--mut);letter-spacing:.08em}
-.srow{display:flex;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid rgba(120,255,190,.07)}
-.srow:first-of-type{border-top:0}
-.sinfo{min-width:0;flex:1}
-.sinfo b{display:block;font-family:var(--mono);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sinfo small{display:block;margin-top:3px;font-family:var(--mono);font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sinfo small em{font-style:normal;color:var(--acc3)}
-.sact{display:flex;gap:6px;align-items:center;flex:0 0 auto}
-.chip{font-family:var(--mono);font-size:10px;letter-spacing:.1em;border-radius:999px;padding:4px 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
-.chip.ok{color:var(--acc);border-color:rgba(57,255,159,.4);background:rgba(57,255,159,.06)}
-.chip.wait{color:var(--warn);border-color:rgba(255,209,102,.4);background:rgba(255,209,102,.06)}
-.chip.newer{color:#b7a4ff;border-color:rgba(124,92,255,.5);background:rgba(124,92,255,.08)}
-@media(max-width:560px){.srow{flex-wrap:wrap}.sact{width:100%;justify-content:flex-end}}
-.empty{border:1.5px dashed rgba(57,255,159,.35);border-radius:14px;padding:34px 18px;text-align:center;background:rgba(57,255,159,.03);color:var(--mut);line-height:1.6}
-.empty .ico{font-family:var(--mono);font-size:26px;color:var(--acc);margin-bottom:8px}
-.empty b{color:var(--txt)}
-
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.stat{border:1px solid var(--line);border-radius:12px;padding:12px 6px;text-align:center}
-.stat b{display:block;font-family:var(--mono);font-size:22px;color:var(--acc)}
-.stat small{color:var(--mut);font-size:10px;letter-spacing:.12em;font-family:var(--mono)}
-.watch{margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--mut);line-height:1.6;display:flex;gap:9px;align-items:flex-start}
-.watch i{flex:0 0 9px;width:9px;height:9px;border-radius:50%;margin-top:5px;background:#444}
-.watch.on i{background:var(--acc);box-shadow:0 0 10px var(--acc);animation:pulse 2s ease-in-out infinite}
-.watch.off i{background:var(--err)}
-.watch b{color:var(--txt);font-weight:600}
-.watch{flex-wrap:wrap}
-.watch span{flex:1 1 220px}
-.watch .btn{flex:0 0 auto;margin:-4px 0 0 auto}
-@keyframes pulse{50%{opacity:.35}}
-.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.06);margin-top:14px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc2),var(--acc));box-shadow:0 0 12px var(--acc);transition:width .3s}
-.job{margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--mut);min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.term{margin-top:14px;font-family:var(--mono);font-size:12px;line-height:1.65;background:#020304;border:1px solid var(--line);border-radius:12px;
-  padding:12px;height:250px;overflow:auto;white-space:pre-wrap;word-break:break-word}
-.term .p{color:var(--acc)} .term .m{color:var(--mut)} .term .e{color:var(--err)} .term .o{color:var(--acc3)} .term .w{color:var(--warn)}
-
-.set{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
-.set summary{font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--mut);cursor:pointer;list-style:none}
-.set summary::before{content:"// ";color:var(--acc)}
-.set summary::after{content:" +";color:var(--acc)} .set[open] summary::after{content:" −"}
-.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
-.opts{display:flex;flex-direction:column;gap:10px;margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--mut)}
-.opts label{display:flex;gap:8px;align-items:center;margin:0;letter-spacing:.04em;cursor:pointer;font-size:12px}
-.set .btn{margin-top:14px;width:100%}
-.note{margin-top:16px;padding:12px 14px;border-radius:12px;border:1px solid rgba(124,92,255,.35);background:rgba(124,92,255,.06);color:var(--mut);font-size:13px;line-height:1.5}
-.note b{color:var(--txt)} .note code{font-family:var(--mono);font-size:12px;color:var(--txt)}
-.note.bad{border-color:rgba(255,77,109,.45);background:rgba(255,77,109,.07);color:#ffb3c0}
-footer{text-align:center;color:var(--mut);font-family:var(--mono);font-size:12px;padding:0 20px 40px}
-
-.veil{position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;background:rgba(2,3,5,.86);display:none;align-items:center;justify-content:center;padding:18px}
-.veil.show{display:flex}
-.dlg{width:100%;max-width:480px;max-height:92vh;overflow:auto}
-.dlg h2{font-size:22px;letter-spacing:-.01em;margin-bottom:4px;word-break:break-word}
-.dlg p.meta{font-family:var(--mono);font-size:12px;color:var(--mut);margin-bottom:16px;word-break:break-all}
-.users{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
-.users button{text-align:left;font-family:var(--mono);font-size:13px;color:var(--txt);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;transition:.15s;overflow:hidden;text-overflow:ellipsis}
-.users button small{display:block;color:var(--mut);font-size:10px;margin-top:3px}
-.users button.on{border-color:var(--acc);color:var(--acc);box-shadow:0 0 18px rgba(57,255,159,.15)}
-.actions{display:flex;gap:12px;margin-top:18px}
-.actions .btn{flex:1;padding:14px}
-.actions .btn.sec{flex:0 0 auto}
+/* ── narrower windows ── */
+@media(max-width:1179px){
+  .top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 12px;padding-bottom:10px}
+  #auto{order:1}
+  #gear{order:2}
+  .sides{order:3;grid-column:1/-1}
+  .sides button{flex:1}
+  .tools{order:4;grid-column:1/-1;display:flex;gap:10px}
+  .find{flex:1;margin:0}
+}
+@media(min-width:700px) and (max-width:1179px){
+  .top{grid-template-columns:auto minmax(0,1fr) auto auto}
+  .chip{grid-column:1/3}
+  .sides{grid-column:1}
+  .tools{grid-column:2/-1}
+}
+@media(max-width:820px){
+  .top{padding-left:14px;padding-right:14px}
+  .chip{padding:0}
+  .chip .mc3d{width:42px;height:55px}
+  main{width:calc(100vw - 28px);padding-top:12px}
+  .game{padding:12px;border-radius:22px}
+  .gh{gap:12px;padding-bottom:10px}
+  .gh h2{font-size:19px}
+  .art{width:52px}
+  .us{display:block;padding:12px 14px 6px}
+  .us h3{padding:0;color:var(--mut)}
+  .sv{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:6px 0 10px}
+  .sv .states{grid-row:2}
+  .sv .acts{grid-row:1/3;grid-column:2}
+}
+@media(max-width:699px){
+  .top{position:static}
+  .drv{flex-wrap:wrap}
+  .drv .di{flex-basis:45%}
+  .dacts .btn{flex:1}
+}
+@media(max-width:350px){
+  .auto span:not(.sr),.sides .ic{display:none}
+  .sides button{padding:0 8px;gap:6px}
+  .game{padding:8px}
+  .gh{flex-wrap:wrap}
+  .gh .gt{flex:1 1 60%}
+  .gh .btn{flex:1}
+  .us{padding:12px 10px 6px}
+  .sv{display:block}
+  .sv .states{margin:4px 0 8px}
+  .sv .acts{justify-content:flex-start}
+  .sv .acts .btn:not(.icon){flex:1}
+}
 </style>
 </head>
 <body>
-<nav>
-  <div class="logo"><i></i>MEM//CARD</div>
-  <div class="pill off" id="cardpill">card <b>looking…</b></div>
-</nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
+<symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.3l2.8 1.7"/></symbol>
+<symbol id="i-newer" viewBox="0 0 20 20"><path d="M10 16V5M5.5 9.500L10 5l4.5 4.5"/></symbol>
+<symbol id="i-card" viewBox="0 0 20 20"><path d="M5 3h10v11a3 3 0 01-3 3H8a3 3 0 01-3-3zM8 3v4h4V3"/></symbol>
+<symbol id="i-console" viewBox="0 0 20 20"><rect x="2.5" y="6.5" width="15" height="7" rx="1.5"/><path d="M5.5 10h5M14.5 10v.1M5 13.500v2M15 13.500v2"/></symbol>
+<symbol id="i-alert" viewBox="0 0 20 20"><path d="M10 3l7.5 13.500h-15zM10 8.500v3.500M10 14.200v.1"/></symbol>
+<symbol id="i-tocard" viewBox="0 0 20 20"><path d="M3 10h9M8.5 6l4 4-4 4M16.5 4v12"/></symbol>
+<symbol id="i-toconsole" viewBox="0 0 20 20"><path d="M17 10H8M11.5 6l-4 4 4 4M3.5 4v12"/></symbol>
+<symbol id="i-trash" viewBox="0 0 20 20"><path d="M3.5 5.500h13M8 5.500V3.500h4v2M5.5 5.500l.7 11h7.600l.7-11M8.5 8.500v5M11.5 8.500v5"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 20 20"><path d="M13.5 3.500l3 3L7 16l-3.7.7L4 13z"/></symbol>
+<symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></symbol>
+<symbol id="i-close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+<symbol id="i-gear" viewBox="0 0 20 20"><path d="M3 6h6M13 6h4M3 14h3M10 14h7"/><circle cx="11" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
+</defs></svg>
 
-<header>
-  <div class="tag">◆ PS5 SAVE MIRROR · USB /memcard</div>
-  <h1>Saves on a <span class="grad">memory card</span><span class="cursor"></span></h1>
-  <p class="sub">Every save on this console is copied to <code>/memcard</code> on your USB drives while you play. Pull any of them back into any profile.</p>
+<header class="top">
+  <h1 class="sr">PS5 Memcard</h1>
+  <button class="chip" id="chip" type="button" aria-haspopup="dialog"><span id="chipCard"></span><span class="ct"><b id="chipName">…</b><small id="chipText">&nbsp;</small></span></button>
+  <div class="sides" role="group" aria-label="Show the saves on">
+    <button id="sideConsole" type="button"><svg class="ic" aria-hidden="true"><use href="#i-console"/></svg><span>Console</span><small id="nConsole"></small></button>
+    <button id="sideCard" type="button"><svg class="ic" aria-hidden="true"><use href="#i-card"/></svg><span>Memory card</span><small id="nCard"></small></button>
+  </div>
+  <div class="tools">
+    <label class="find"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">Find a save</span><input id="q" type="search" placeholder="Find a save" autocomplete="off"></label>
+    <button class="btn" id="backupAll" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-tocard"/></svg><span>Back up all</span></button>
+  </div>
+  <button class="auto" id="auto" type="button" role="switch" aria-checked="true" disabled><span>Auto</span><i></i><span class="sr">backup</span></button>
+  <button class="btn icon" id="gear" type="button" aria-label="Settings" title="Settings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
 </header>
 
 <main>
-  <section class="card">
-    <div class="ct"><span>SAVES</span><span>01</span></div>
-    <div class="slots" id="slots" hidden></div>
-    <div class="tabs">
-      <button data-tab="card" class="on">ON THE CARD <b id="nCard"></b></button>
-      <button data-tab="console">ON THIS CONSOLE <b id="nConsole"></b></button>
-    </div>
-    <div class="tools">
-      <input type="text" id="q" placeholder="filter by game, save or profile" autocomplete="off" spellcheck="false">
-      <button class="btn pri" id="backupAll" hidden>BACK UP ALL ▸</button>
-    </div>
-    <div class="list" id="list"></div>
-  </section>
-
-  <section class="card">
-    <div class="ct"><span>STATUS</span><div class="dots"><i></i><i></i><i></i></div></div>
-    <div class="stats">
-      <div class="stat"><b id="sCard">–</b><small id="lCard">ON CARD</small></div>
-      <div class="stat"><b id="sSync">–</b><small>IN SYNC</small></div>
-      <div class="stat"><b id="sWait">–</b><small>WAITING</small></div>
-    </div>
-    <div class="watch" id="watch"><i></i><span id="watchText">connecting to the console…</span><button class="btn sec sm" id="autoBtn" hidden></button></div>
-    <div class="bar"><i id="bar"></i></div>
-    <div class="job" id="job"></div>
-    <div class="term" id="term"></div>
-
-    <details class="set" id="set">
-      <summary>SETTINGS</summary>
-      <div class="opts">
-        <label><input type="checkbox" id="cEnabled"> back up automatically</label>
-        <label><input type="checkbox" id="cPrev"> keep the previous copy of each save</label>
-        <label><input type="checkbox" id="cNotify"> show a console notification after a backup</label>
-        <label><input type="checkbox" id="cSys"> also copy the system's own backup images (sce_bu)</label>
-        <label><input type="checkbox" id="cAll"> use every connected USB drive as a memory card</label>
-      </div>
-      <div class="sgrid">
-        <div><label for="cPoll">CHECK EVERY (s)</label><input type="number" id="cPoll" min="2" max="600"></div>
-        <div><label for="cSettle">QUIET TIME (s)</label><input type="number" id="cSettle" min="0" max="600"></div>
-        <div><label for="cMin">IN-GAME GAP (s)</label><input type="number" id="cMin" min="0" max="86400"></div>
-        <div><label for="cUsb">BACK UP TO</label><select id="cUsb"></select></div>
-      </div>
-      <button class="btn sec" id="saveSet">SAVE SETTINGS</button>
-      <div class="note"><b>Memory cards:</b> a drive with a <code>/memcard</code> folder is a card, and saves go to every card that is plugged in. With no card around, the first drive becomes one. Other drives are left alone until you press <b>Use as card</b>.</div>
-      <div class="note"><b>Quiet time</b> is how long a save must sit unchanged before it is copied. <b>In-game gap</b> limits how often the same save is copied while its game is running; when the game closes it is copied right away.</div>
-    </details>
-  </section>
+  <div id="list"></div>
+  <div class="empty" id="empty" hidden><b></b><p></p></div>
 </main>
-<footer>ps5-memcard <span id="ver">__VERSION__</span> · save handling by Garlic SaveMgr (earthonion)</footer>
 
-<div class="veil" id="veil">
-  <div class="card dlg">
-    <div class="ct"><span>IMPORT TO PROFILE</span><span>02</span></div>
-    <h2 id="dTitle"></h2>
-    <p class="meta" id="dMeta"></p>
-    <label>PROFILE ON THIS CONSOLE</label>
-    <div class="users" id="dUsers"></div>
-    <div class="opts" id="dPrevBox" hidden><label><input type="checkbox" id="dPrev"> use the previous copy instead of the latest</label></div>
-    <div class="note bad" id="dWarn" hidden></div>
-    <div class="note bad" id="dErr" hidden></div>
-    <div class="note" id="dAuto" hidden>Auto backup pauses during the import and goes back on by itself.</div>
-    <div class="actions">
-      <button class="btn sec" id="dCancel">CANCEL</button>
-      <button class="btn pri" id="dGo" disabled>IMPORT ▸</button>
+<dialog id="imp" aria-labelledby="impT">
+  <h2 id="impT">Import to the console</h2>
+  <p class="dt" id="dTitle"></p>
+  <p id="dMeta"></p>
+  <fieldset><legend>Which profile gets it?</legend><div id="dUsers" class="users"></div></fieldset>
+  <label id="dPrevBox" class="prev" hidden><input type="checkbox" id="dPrev"> <span>Use the previous copy instead of the latest</span></label>
+  <p class="warn" id="dWarn" hidden></p>
+  <p class="err" id="dErr" role="alert" hidden></p>
+  <p class="hint" id="dAuto" hidden>Auto backup pauses during the import and goes back on by itself.</p>
+  <div class="dacts"><button class="btn" id="dCancel" type="button">Cancel</button><button class="btn pri" id="dGo" type="button" disabled>Import</button></div>
+</dialog>
+
+<dialog id="cardsD" aria-labelledby="cardsT">
+  <button class="btn icon x" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <h2 id="cardsT">Memory cards</h2>
+  <div id="drives"></div>
+</dialog>
+
+<dialog id="setD" aria-labelledby="setT">
+  <button class="btn icon x" type="button" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <h2 id="setT">Settings</h2>
+  <form id="setForm">
+    <div class="checks">
+      <label><input type="checkbox" id="cEnabled"><span><b>Back up automatically</b><small>Copies go from the console to the card. Nothing comes back unless you import it.</small></span></label>
+      <label><input type="checkbox" id="cPrev"><span><b>Keep the previous copy</b><small>One older copy of each save stays on the card.</small></span></label>
+      <label><input type="checkbox" id="cNotify"><span><b>Notify on the console</b><small>One message after a backup, never over a running game.</small></span></label>
+      <label><input type="checkbox" id="cAll"><span><b>Use every USB drive as a card</b><small>Otherwise a new drive waits until you press “Use as card”.</small></span></label>
+      <label><input type="checkbox" id="cSys"><span><b>Include the system’s own backup images</b><small>The sce_bu copies the console keeps for itself.</small></span></label>
     </div>
-  </div>
-</div>
+    <div class="nums">
+      <label><b>Check every</b><small>seconds</small><input type="number" id="cPoll" min="2" max="600"></label>
+      <label><b>Quiet time</b><small>seconds a save must sit still before it is copied</small><input type="number" id="cSettle" min="0" max="600"></label>
+      <label><b>In-game gap</b><small>seconds between copies of one save while its game runs</small><input type="number" id="cMin" min="0" max="86400"></label>
+      <label><b>Back up to</b><small>which cards get copies</small><select id="cUsb"></select></label>
+    </div>
+    <button class="btn pri" id="saveSet">Save settings</button>
+  </form>
+  <p class="hint">PS5 Memcard <span id="ver">__VERSION__</span>. Save handling by Garlic SaveMgr (earthonion).</p>
+</dialog>
+
+<dialog id="cd" tabindex="-1" aria-labelledby="cdT"><div class="disc"><i></i></div><b id="cdT" role="status"></b><span id="cdS"></span></dialog>
+<div id="msg" role="status" popover="manual" hidden></div>
 
 <script>
-// The console's own browser is an older WebKit: fill in what the page relies on.
-if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...n){while(this.lastChild)this.removeChild(this.lastChild);this.append(...n)};
 const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
-let tab=localStorage.mcTab==='console'?'console':'card', status=null, cardSaves=[], consoleSaves=[];
-let sel=localStorage.mcSel==null||localStorage.mcSel===''?-1:+localStorage.mcSel; // card filter: -1 = every card
-let lastSeen='', lastListLoad=0, settingsDirty=false, dlg=null, loadingLists=false;
+const ic=name=>{const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),u=document.createElementNS(ns,'use');
+  s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');u.setAttribute('href','#i-'+name);s.append(u);return s};
+const setText=(e,v)=>{v=String(v);if(e.textContent!==v)e.textContent=v};
+const store={get(k){try{return localStorage[k]}catch(e){}},set(k,v){try{localStorage[k]=v}catch(e){}}};
+const plural=(n,one,many)=>n+' '+(n===1?one:many||one+'s');
+const fmt=n=>n<1024?n+' B':n<1048576?Math.round(n/1024)+' KB':n<1073741824?(n/1048576).toFixed(n<10485760?1:0)+' MB':(n/1073741824).toFixed(n<107374182400?1:0)+' GB';
+const when=t=>{if(!t)return '–';
+  const d=new Date(t*1000),now=new Date(),day=x=>new Date(x).setHours(0,0,0,0),back=Math.round((day(now)-day(d))/864e5),h=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  return back===0?'Today '+h:back===1?'Yesterday '+h:d.toLocaleDateString([],{day:'numeric',month:'short',...(d.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})})+' '+h};
 
-/* Memory card icons. Each keeps one canvas for as long as its drive is around; the
- * three.js module below spins a 3D card into it. Until that is running (or if WebGL
- * is not available) the canvas shows a flat drawing of the card. */
+let status=null, cardSaves=[], consoleSaves=[];
+let side=store.get('mcSide')||'';                                  // 'console' or 'card'; empty until the first load
+let sel=store.get('mcSel')==null||store.get('mcSel')===''?-1:+store.get('mcSel'); // which card: -1 = every card
+let dlg=null, settingsDirty=false, failures=0;
+const drives=()=>status?status.drives:[];
+const cards=()=>drives().filter(d=>d.card);
+const cardName=u=>{const d=drives().find(x=>x.usb===u);return d&&d.label?d.label:'USB '+u};
+const everyCard=()=>sel<0&&cards().length>1;
+
+async function api(path,opt){
+  const r=await fetch(path,{cache:'no-store',...opt});
+  let j; try{j=await r.json()}catch(e){throw new Error('HTTP '+r.status)}
+  if(j&&j.error)throw new Error(j.error);
+  return j}
+const post=(path,body)=>api(path,{method:'POST',...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
+
+/* A short message. It is a popover where there are popovers, so an open dialog does not hide it. */
+let msgTimer=0;
+function hideMsg(){const m=$('msg');if(m.hidePopover&&m.matches(':popover-open'))m.hidePopover();m.hidden=true}
+function say(text,bad){const m=$('msg');hideMsg();m.className=bad?'bad':'';m.textContent=text;m.hidden=false;
+  if(m.showPopover)m.showPopover();clearTimeout(msgTimer);msgTimer=setTimeout(hideMsg,bad?8000:3500)}
+
+function button(cls,icon,text,fn,label){const b=el('button',cls);b.type='button';if(icon)b.append(ic(icon));if(text)b.append(el('span',null,text));
+  if(label){b.setAttribute('aria-label',label);b.title=label}b.onclick=()=>fn(b);return b}
+
+/* ── the turning cards ──
+ * Each keeps one canvas for as long as its drive is around; three.js (below) spins a 3D card
+ * into it, or the pre-rendered frames do where there is no WebGL. Until one of them runs the
+ * canvas shows a flat drawing of the card. */
 window.mcIcons=new Map();
-function icon(key,text,mode){
+function turning(key,text,mode){
   let e=mcIcons.get(key);
-  if(!e){const cv=el('canvas','mc3d'),k=Math.max(2,Math.min(3,window.devicePixelRatio||1));cv.width=Math.round(52*k);cv.height=Math.round(68*k);cv.setAttribute('aria-hidden','true');
-    e={canvas:cv,phase:(typeof key==='number'?key:4.5)*0.9};mcIcons.set(key,e)}
-  if(e.text!==text||e.mode!==mode){e.text=text;e.mode=mode;e.dirty=true;if(!window.mcIcons3d&&!(window.mcSprites&&mcSprites.ready))flatIcon(e)}
+  if(!e){const cv=el('canvas','mc3d');cv.width=208;cv.height=272;cv.setAttribute('aria-hidden','true');
+    e={canvas:cv,phase:typeof key==='number'?key*.9:0};mcIcons.set(key,e)}
+  if(e.text!==text||e.mode!==mode){e.text=text;e.mode=mode;e.dirty=true;if(!window.mcIcons3d&&!(window.mcSprites&&mcSprites.ready))flatCard(e)}
   e.canvas.classList.toggle('dim',mode==='idle');
   return e.canvas}
-function flatIcon(e){
+function flatCard(e){
   const cv=e.canvas,c=cv.getContext('2d'),w=cv.width,h=cv.height,x=w*.16,y=h*.07,cw=w*.68,ch=h*.86,r=cw*.2;
   c.clearRect(0,0,w,h);c.fillStyle='#a2a2a6';
   c.beginPath();c.moveTo(x+3,y);c.lineTo(x+cw-3,y);c.lineTo(x+cw,y+3);c.lineTo(x+cw,y+ch-r);c.quadraticCurveTo(x+cw,y+ch,x+cw-r,y+ch);
@@ -269,246 +336,262 @@ function flatIcon(e){
   c.fillStyle='#26262a';c.fillRect(x+cw*.2,y+ch*.3,cw*.6,ch*.035);c.fillRect(x+cw*.14,y+ch*.38,cw*.72,ch*.03);
   c.fillStyle='rgba(0,0,0,.14)';c.fillRect(x+cw*.09,y+ch*.48,cw*.82,ch*.34)}
 
-const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
-const when=t=>t?new Date(t*1000).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}):'–';
-const ago=s=>s<2?'just now':s<90?Math.round(s)+' s ago':s<5400?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago';
-const drives=()=>(status&&status.drives)||[];
-const cards=()=>drives().filter(d=>d.card);
-const cardName=u=>{const d=drives().find(x=>x.usb===u);return d&&d.label?d.label:'usb'+u};
-const anyCard=()=>cards().length>0;
-const target=()=>sel>=0?'&usb='+sel:''; // which card a backup goes to
+/* ── the CD ──
+ * While anything is copied, in either direction, a CD spins over the page and nothing can be
+ * pressed. It is a modal dialog: the browser itself makes everything under it inert, a dialog
+ * that was open stays as it was, and the focus goes back to where it came from. */
+let held=0, quiet=0, back=null, started=false;
+const cd=$('cd');
+function hold(title,text){
+  if(!held)held=Date.now();
+  quiet=0;setText($('cdT'),title);setText($('cdS'),text||'');
+  if(cd.open)return;
+  const a=document.activeElement;back=a&&a.dataset?a.dataset.f:null;
+  cd.showModal();cd.focus()}
+function release(){
+  held=0;if(!cd.open)return;
+  cd.close();
+  // the list may have been drawn again meanwhile: find the same button in it
+  const b=back&&document.querySelector('[data-f="'+CSS.escape(back)+'"]');if(b)b.focus({preventScroll:true})}
+cd.addEventListener('cancel',e=>e.preventDefault());
+cd.addEventListener('close',()=>{if(held&&!cd.open)cd.showModal()});
+addEventListener('keydown',e=>{if(cd.open){e.preventDefault();e.stopPropagation()}},true);
 
-async function api(path,opt){
-  const r=await fetch(path,{cache:'no-store',...opt});
-  let j; try{j=await r.json()}catch{throw new Error('HTTP '+r.status)}
-  if(j&&j.error)throw new Error(j.error);
-  return j;
-}
-const post=(path,body)=>api(path,{method:'POST',...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
+function copying(s){
+  const w=s.watcher,j=s.job;
+  if(dlg&&dlg.busy)return;                                         // the import itself releases it
+  if(j.active){const g=consoleSaves.find(x=>x.title_id===j.title);return hold('Copying '+(g&&g.title_name||j.title),fmt(j.done)+' of '+fmt(j.total))}
+  if(w.paused)return hold('Importing a save');
+  if(w.queued)return hold('Copying');
+  // two quiet looks in a row, so it does not blink between two saves
+  if(held&&(!started||++quiet>=2&&Date.now()-held>900))release();
+  started=true}
 
-function note(msg,cls){ // local line in the activity log, replaced by the server's own entries on the next poll
-  const t=$('term'),s=el('span',cls||'m','> '+msg+'\n');t.prepend(s)}
-
-/* ── status ── */
-function renderStatus(s){
-  const w=s.watcher, cs=cards(), pill=$('cardpill');
-  if(sel>=0&&!cs.some(c=>c.usb===sel)){sel=-1;localStorage.mcSel=''}
-  pill.classList.toggle('off',!cs.length);
-  if(!cs.length)pill.replaceChildren('card ',el('b',null,drives().length?'none in use':'no USB drive'));
-  else if(cs.length===1)pill.replaceChildren('card ',el('b',null,`${cardName(cs[0].usb)} · ${fmt(cs[0].free)} free`));
-  else pill.replaceChildren('cards ',el('b',null,`${cs.length} · ${cs.map(c=>'usb'+c.usb).join(', ')}`));
-  renderSlots();
-  const one=sel>=0?cs.find(c=>c.usb===sel):null;
-  $('sCard').textContent=cs.length?(one?one.saves:s.card.saves):'–';
-  $('sSync').textContent=cs.length?(one?one.synced:w.synced):'–';
-  $('sWait').textContent=cs.length?(one?one.waiting:w.waiting):'–';
-  $('lCard').textContent=one||cs.length<2?'ON CARD':'ON '+cs.length+' CARDS';
-  const wt=$('watchText'), wb=$('watch'); wt.replaceChildren();
-  if(!cs.length){wb.className='watch off';wt.append(el('b',null,'No memory card. '),drives().length?'None of the connected drives is in use as a card.':'Plug in a USB drive and it becomes the memory card.')}
-  else if(!w.enabled){wb.className='watch';wt.append(el('b',null,'Automatic backup is off. '),'Saves are only copied when you ask.')}
-  else if(w.paused){wb.className='watch';wt.append(el('b',null,'Automatic backup is paused '),'while a save is imported. It goes back on by itself.')}
-  else{wb.className='watch on';
-    wt.append(el('b',null,'Watching '+w.console_saves+' saves'),(cs.length>1?' · '+cs.length+' cards':'')+' · checked '+ago(Math.max(0,s.now-w.last_sweep)));
-    if(w.running_title)wt.append(' · playing ',el('b',null,w.running_name||w.running_title))}
-  const ab=$('autoBtn');ab.hidden=false;ab.disabled=false;
-  ab.textContent=w.enabled?'TURN OFF AUTO BACKUP':'TURN ON AUTO BACKUP';
-  ab.title=w.enabled?'Stop copying saves by itself; manual backups still work':'Copy changed saves to the card by itself again';
-  const j=s.job;
-  if(j.active){$('bar').style.width=(j.total?Math.min(100,j.done/j.total*100):5)+'%';
-    $('job').textContent=`copying ${j.title} ${j.save} to ${cardName(j.usb)} · ${fmt(j.done)} of ${fmt(j.total)}`}
-  else{$('bar').style.width='0';$('job').textContent=w.queued?`${w.queued} manual backup(s) queued`:''}
-  const term=$('term'); term.replaceChildren();
-  const cls={backup:'o',import:'p',error:'e',delete:'w',card:'p'};
-  if(!s.activity.length)term.append(el('span','m','nothing has happened yet\n'));
-  for(const a of s.activity){
-    term.append(el('span','m','['+new Date(a.at*1000).toLocaleTimeString()+'] '),el('span',cls[a.kind]||'m',a.text+'\n'))}
-  $('ver').textContent='v'+String(s.version).replace(/^v/,'');
-  if(!settingsDirty)fillSettings(s);
-}
-
-/* One tile per connected drive: pick a card, name it, or start using a drive as a card. */
-function renderSlots(){
-  const box=$('slots'), ds=drives(), cs=cards(), live=new Set(); box.replaceChildren(); box.hidden=!ds.length;
-  const tile=(t,key,text,mode,...lines)=>{live.add(key);const st=el('div','st');st.append(...lines);t.append(icon(key,text,mode),st)};
-  if(cs.length>1){const all=el('button','slot'+(sel<0?' on':''));all.dataset.usb='all';
-    tile(all,'all','','all',el('b',null,'All cards'),el('small',null,`${cs.length} cards · ${cs.reduce((n,c)=>n+c.saves,0)} copies`));
-    all.onclick=()=>pick(-1);box.append(all)}
-  for(const d of ds){
-    if(d.card){
-      const t=el('div','slot'+(sel===d.usb||cs.length===1?' on':''));t.dataset.usb=d.usb;t.tabIndex=0;t.setAttribute('role','button');
-      const state=d.waiting?`${d.waiting} waiting`:'in sync';
-      tile(t,d.usb,d.label||'USB '+d.usb,'card',el('b',null,d.label||'USB '+d.usb),el('small',null,`usb${d.usb} · ${d.saves} save${d.saves===1?'':'s'} · ${state}`),el('small',null,`${fmt(d.free)} free of ${fmt(d.total)}`));
-      const ren=el('button','ren');ren.title='Name this card';ren.setAttribute('aria-label','Name this card');
-        ren.innerHTML='<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M11.6 1.6l2.8 2.8-8.2 8.2-3.6.8.8-3.6zM2 14.5h12v1H2z"/></svg>';
-      ren.onclick=async e=>{e.stopPropagation();
-        const name=prompt('Name for the card on usb'+d.usb+' (kept on the card itself)',d.label||'');if(name==null)return;
-        try{await post(`/api/mc/label?usb=${d.usb}&name=${encodeURIComponent(name.trim())}`);await poll(true)}catch(err){note('rename: '+err.message,'e')}};
-      t.append(ren);
-      if(cs.length>1){t.onclick=()=>pick(d.usb);t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(d.usb)}}}
-      box.append(t)}
-    else{
-      const t=el('div','slot idle');t.dataset.usb=d.usb;
-      tile(t,d.usb,'','idle',el('b',null,'USB '+d.usb),el('small',null,'not a memory card'),el('small',null,`${fmt(d.free)} free of ${fmt(d.total)}`));
-      const use=el('button','btn sec sm','USE AS CARD');
-      use.onclick=async()=>{use.disabled=true;
-        try{await post('/api/mc/card_init?usb='+d.usb);note('usb'+d.usb+' is now a memory card','p');await poll(true)}catch(err){note(err.message,'e');use.disabled=false}};
-      t.append(use);box.append(t)}}
-  for(const [k,e] of [...mcIcons])if(!live.has(k)&&!e.canvas.isConnected)mcIcons.delete(k);
-}
-function pick(u){sel=u;localStorage.mcSel=u<0?'':u;if(status)renderStatus(status);renderList()}
-
-function fillSettings(s){
-  const c=s.settings;
-  $('cEnabled').checked=c.enabled;$('cPrev').checked=c.keep_previous;$('cNotify').checked=c.notify;$('cSys').checked=c.include_system_backups;
-  $('cAll').checked=c.all_drives;
-  $('cPoll').value=c.poll_seconds;$('cSettle').value=c.settle_seconds;$('cMin').value=c.min_interval_seconds;
-  const u=$('cUsb'),opts=[[-1,'every card']],on=s.drives.map(d=>d.usb);
-  for(let n=0;n<8;n++)opts.push([n,'only usb'+n+(on.includes(n)?' (connected)':'')]);
-  u.replaceChildren(...opts.map(([v,t])=>{const o=el('option',null,t);o.value=v;return o}));u.value=c.usb;
-}
-['cEnabled','cPrev','cNotify','cSys','cAll','cPoll','cSettle','cMin','cUsb'].forEach(k=>$(k).addEventListener('input',()=>settingsDirty=true));
-$('saveSet').onclick=async()=>{
-  const b=$('saveSet');b.disabled=true;
-  try{await post('/api/mc/settings',{enabled:$('cEnabled').checked,keep_previous:$('cPrev').checked,notify:$('cNotify').checked,
-      include_system_backups:$('cSys').checked,all_drives:$('cAll').checked,poll_seconds:+$('cPoll').value||5,settle_seconds:+$('cSettle').value||0,
-      min_interval_seconds:+$('cMin').value||0,usb:+$('cUsb').value});
-    settingsDirty=false;b.textContent='SAVED';setTimeout(()=>b.textContent='SAVE SETTINGS',1500);await poll(true)}
-  catch(e){note('settings: '+e.message,'e')}
-  b.disabled=false};
-
-$('autoBtn').onclick=async()=>{
-  const b=$('autoBtn'),on=!status.watcher.enabled;b.disabled=true;
-  try{await post('/api/mc/settings',{enabled:on});$('cEnabled').checked=on;
-    note(on?'automatic backup is on':'automatic backup is off: saves are only copied when you ask','p');await poll(true)}
-  catch(e){note('settings: '+e.message,'e');b.disabled=false}};
-
-/* ── lists ── */
-async function loadLists(){
-  if(loadingLists)return; loadingLists=true;
-  try{const [c,k]=await Promise.all([api('/api/mc/card'),api('/api/mc/console')]);
-    cardSaves=c.saves;consoleSaves=k.saves;lastListLoad=Date.now();renderList()}
-  catch(e){note('could not load the save list: '+e.message,'e')}
-  loadingLists=false}
-
-function gameIcon(titleId){
-  const box=el('div','gicon',titleId.slice(0,4)), img=new Image();
-  img.alt='';img.onload=()=>box.replaceChildren(img);img.src='/api/mc/icon?title='+encodeURIComponent(titleId);
-  return box}
+/* ── the saves: one record per save, with its console side and its copies on the cards ── */
 const saveLabel=s=>s.sub_title||s.main_title||s.save.replace(/^sdimg_/,'');
+const ON_CONSOLE={ // what a console save says about the cards: text, icon, wants attention
+  synced:['On the card','check'],pending:['Waiting to copy','clock',1],missing:['Not on the card','clock',1],card_newer:['Card is newer','newer'],no_card:['No card','alert']};
+const ON_CARD={    // what a copy on a card says about the console
+  synced:['Same on the console','check'],pending:['Console is newer','clock'],card_newer:['Newer than the console','newer',1],card_only:['Not on the console','card',1]};
 const matches=(s,q)=>!q||[s.title_name,s.title_id,s.save,s.main_title,s.sub_title,s.user_name,s.uid].some(v=>v&&v.toLowerCase().includes(q));
-const STATE={synced:['ON CARD','ok','●','on the card'],pending:['WAITING','wait','…','waiting to be copied'],missing:['NOT ON CARD','','–','not on the card'],
-  card_newer:['CARD IS NEWER','newer','▲','the copy on the card is newer than this save; it is only overwritten if you back it up yourself'],no_card:['NO CARD','','','']};
+const saveId=s=>s.uid+'/'+s.title_id+'/'+s.save;
+
+function savesOn(where){
+  const q=$('q').value.trim().toLowerCase();
+  if(where==='console')return consoleSaves.filter(s=>matches(s,q)).map(s=>{const c=sel>=0&&s.cards.find(x=>x.usb===sel);return {...s,key:saveId(s),state:c?c.state:s.state}});
+  const con=new Map(consoleSaves.map(s=>[saveId(s),s]));
+  return cardSaves.filter(s=>(sel<0||s.usb===sel)&&matches(s,q)).map(s=>{const c=con.get(saveId(s)),on=c&&c.cards.find(x=>x.usb===s.usb);
+    return {...s,key:saveId(s)+'@'+s.usb,state:!c?'card_only':on&&ON_CARD[on.state]?on.state:'synced'}})}
+
+/* game > user > saves: games and users by name, the newest save first */
+function grouped(saves){
+  const games=new Map();
+  for(const s of saves){
+    if(!games.has(s.title_id))games.set(s.title_id,{id:s.title_id,name:s.title_name||s.title_id,type:s.type.toUpperCase(),n:0,users:new Map()});
+    const g=games.get(s.title_id);g.n++;
+    if(!g.users.has(s.uid))g.users.set(s.uid,{name:s.user_name||s.uid,saves:[]});
+    g.users.get(s.uid).saves.push(s)}
+  const byName=(a,b)=>a.name.localeCompare(b.name);
+  return [...games.values()].sort(byName).map(g=>({...g,users:[...g.users.values()].sort(byName).map(u=>({...u,saves:u.saves.sort((a,b)=>b.mtime-a.mtime||(a.usb||0)-(b.usb||0))}))}))}
+
+const art=new Map(); // game icons are kept, so drawing the list again does not load them again
+function gameArt(id){
+  if(!art.has(id)){const b=el('span','art'),i=new Image();b.append(el('i',null,id.slice(0,4)));i.alt='';i.onload=()=>b.replaceChildren(i);i.src='/api/mc/icon?title='+encodeURIComponent(id);art.set(id,b)}
+  return art.get(id)}
+function stateTag(table,state,usb,name){
+  const [text,icon,hot]=table[state]||[state,'alert'],e=el('div','state'+(hot?' hot':''));
+  e.dataset.state=state;if(usb!=null)e.dataset.usb=usb;
+  e.append(ic(icon),el('span',null,name?name+': '+text.toLowerCase():text));return e}
+/* With several cards one mark is enough while they agree; otherwise each card gets its own. */
+function consoleStates(s){
+  const box=el('div','states'),same=s.cards.every(c=>c.state===s.cards[0].state);
+  if(!everyCard()||same){const t=stateTag(ON_CONSOLE,s.state);if(everyCard()&&s.state==='synced')t.lastChild.textContent='On every card';box.append(t)}
+  else for(const c of s.cards)box.append(stateTag(ON_CONSOLE,c.state,c.usb,cardName(c.usb)));
+  return box}
+
+function saveRow(s){
+  const r=el('div','sv'),t=el('div'),m=el('small'),a=el('div','acts'),name=(s.title_name||s.title_id)+', '+saveLabel(s),many=everyCard();
+  r.dataset.save=s.key;if(s.usb!=null)r.dataset.usb=s.usb;
+  t.append(el('b',null,saveLabel(s)),m);
+  m.append(el('span',null,fmt(s.size)+', '),el('span',null,when(s.mtime)));
+  if(side==='card'){
+    if(many)m.append(el('span',null,', on '+cardName(s.usb)));
+    if(s.format==='folder')m.append(el('span',null,', decrypted folder'));
+    const st=el('div','states');st.append(stateTag(ON_CARD,s.state));
+    const imp=button('btn'+(ON_CARD[s.state][2]?' pri':''),'toconsole','Import',()=>openImport(s),`Import ${name} to the console`),del=deleteButton(s,name);
+    imp.dataset.f=s.key+'#i';del.dataset.f=s.key+'#d';a.append(imp,del);r.append(t,st,a)}
+  else{
+    const b=button('btn'+(s.state==='pending'||s.state==='missing'?' pri':''),'tocard','Back up',()=>backup({uid:s.uid,title:s.title_id,save:s.save}),'Back up '+name);
+    b.disabled=!cards().length;b.dataset.f=s.key+'#b';a.append(b);r.append(t,consoleStates(s),a)}
+  return r}
+function deleteButton(s,name){
+  return button('btn icon del','trash','',async b=>{
+    if(!b.classList.contains('arm')){ // the first press only asks
+      b.classList.add('arm');b.append(el('span',null,'Delete?'));
+      setTimeout(()=>{if(b.classList.contains('arm')&&!b.disabled){b.classList.remove('arm');b.lastChild.remove()}},3000);return}
+    b.disabled=true;
+    try{await post(`/api/mc/delete?usb=${s.usb}&id=${encodeURIComponent(s.id)}`);say('Deleted from '+cardName(s.usb));await poll(true)}
+    catch(e){say('Delete failed: '+e.message,1);b.disabled=false}},`Delete ${name} from ${cardName(s.usb)}`)}
 
 function renderList(){
-  const list=$('list'), q=$('q').value.trim().toLowerCase(), cs=cards(), many=cs.length>1;
-  const onCards=cardSaves.filter(s=>sel<0||s.usb===sel);
-  const src=tab==='card'?onCards:consoleSaves;
-  $('nCard').textContent=cs.length?'· '+onCards.length:'';$('nConsole').textContent='· '+consoleSaves.length;
-  $('backupAll').hidden=tab!=='console';$('backupAll').disabled=!cs.length||!consoleSaves.length;
-  $('backupAll').textContent=many&&sel>=0?`BACK UP ALL TO ${cardName(sel).toUpperCase()} ▸`:'BACK UP ALL ▸';
+  if(!side)side=consoleSaves.length?'console':'card';
+  const list=$('list'),con=side==='console',q=$('q').value.trim(),saves=savesOn(side),has=cards().length;
+  $('sideConsole').setAttribute('aria-pressed',con);$('sideCard').setAttribute('aria-pressed',!con);
+  setText($('nConsole'),consoleSaves.length);setText($('nCard'),has?cardSaves.filter(s=>sel<0||s.usb===sel).length:'');
+  $('backupAll').hidden=!con;$('backupAll').disabled=!has||!consoleSaves.length;
+  const focus=document.activeElement&&document.activeElement.dataset.f;
   list.replaceChildren();
-  if(tab==='card'&&!cs.length){const e=el('div','empty');e.append(el('div','ico','[ ⏏ ]'),el('b',null,drives().length?'No memory card in use':'No USB drive connected'),
-    el('div',null,drives().length?'Pick a drive above, or check the USB DRIVE setting.':'Plug a drive into the PS5. Saves land in /memcard on it.'));list.append(e);return}
-  const rows=src.filter(s=>matches(s,q));
-  if(!rows.length){const e=el('div','empty');
-    e.append(el('div','ico',q?'[ ? ]':'[ ∅ ]'),el('b',null,q?'Nothing matches that filter':tab==='card'?'The card is empty':'No saves on this console'),
-      el('div',null,q?'':tab==='card'?'Saves show up here as soon as the first backup finishes.':''));list.append(e);return}
-  const groups=new Map();
-  for(const s of rows){if(!groups.has(s.title_id))groups.set(s.title_id,[]);groups.get(s.title_id).push(s)}
-  const sorted=[...groups.entries()].sort((a,b)=>(a[1][0].title_name||a[0]).localeCompare(b[1][0].title_name||b[0]));
-  for(const [tid,saves] of sorted){
-    const g=el('div','game'), h=el('div','ghead'), nm=el('div','gname');
-    const what=tab==='card'&&many&&sel<0?'cop'+(saves.length>1?'ies':'y'):'save'+(saves.length>1?'s':'');
-    nm.append(el('b',null,saves[0].title_name||tid),el('small',null,`${tid} · ${saves[0].type.toUpperCase()} · ${saves.length} ${what}`));
-    h.append(gameIcon(tid),nm);
-    if(tab==='console'){const b=el('button','btn sec sm','BACK UP GAME');b.disabled=!cs.length;
-      b.onclick=()=>backup({title:tid},b);h.append(b)}
-    g.append(h);
-    saves.sort((a,b)=>b.mtime-a.mtime||(a.usb||0)-(b.usb||0));
-    for(const s of saves)g.append(tab==='card'?cardRow(s,many&&sel<0):consoleRow(s,many&&sel<0));
-    list.append(g)}
-}
-function cardRow(s,showCard){
-  const r=el('div','srow'), i=el('div','sinfo'), a=el('div','sact'), sm=el('small');
-  i.append(el('b',null,saveLabel(s)));
-  sm.append('from ',el('em',null,s.user_name||s.uid),` · ${fmt(s.size)} · ${when(s.mtime)}`+(s.format==='folder'?' · decrypted folder':''));
-  i.append(sm);r.title=`usb${s.usb}: ${s.id}`;r.dataset.usb=s.usb;
-  if(showCard)a.append(el('span','chip',cardName(s.usb)));
-  const imp=el('button','btn pri sm','IMPORT ▸');imp.onclick=()=>openImport(s);
-  const del=el('button','btn sec sm danger','×');del.title='Delete from this card';
-  del.onclick=async()=>{
-    if(!del.classList.contains('arm')){del.classList.add('arm');del.textContent='DELETE?';setTimeout(()=>{del.classList.remove('arm');del.textContent='×'},3000);return}
-    del.disabled=true;
-    try{await post(`/api/mc/delete?usb=${s.usb}&id=${encodeURIComponent(s.id)}`);await refreshAll()}catch(e){note('delete: '+e.message,'e');del.disabled=false}};
-  a.append(imp,del);r.append(i,a);return r}
-function consoleRow(s,perCard){
-  const r=el('div','srow'), i=el('div','sinfo'), a=el('div','sact'), sm=el('small');
-  i.append(el('b',null,saveLabel(s)));
-  sm.append(el('em',null,s.user_name||s.uid),` · ${fmt(s.size)} · ${when(s.mtime)}`);i.append(sm);
-  if(perCard){ // one small chip per card
-    for(const c of s.cards){const [,cls,mark,tip]=STATE[c.state]||['','','?',c.state];
-      const chip=el('span','chip '+cls,cardName(c.usb)+' '+mark);chip.dataset.usb=c.usb;chip.dataset.state=c.state;
-      chip.title=cardName(c.usb)+': '+tip+(c.state==='synced'?', backed up '+when(c.backed_at):'');a.append(chip)}}
-  else{const c=sel>=0?s.cards.find(x=>x.usb===sel):null, st=c?c.state:s.state, [txt,cls,,tip]=STATE[st]||[st,'','',''];
-    const chip=el('span','chip '+cls,txt);chip.dataset.state=st;
-    chip.title=st==='synced'?'Backed up '+when(c?c.backed_at:s.backed_at):tip;a.append(chip)}
-  const b=el('button','btn sec sm','BACK UP');b.disabled=!anyCard();
-  b.onclick=()=>backup({uid:s.uid,title:s.title_id,save:s.save},b);
-  a.append(b);r.append(i,a);return r}
-
-async function backup(what,btn){
-  const q=Object.entries(what).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')+target();
-  const old=btn.textContent;btn.disabled=true;btn.textContent='QUEUED';
-  try{await post('/api/mc/backup?'+q);note('backup requested'+(sel>=0?' for '+cardName(sel):''),'o')}catch(e){note('backup: '+e.message,'e')}
-  setTimeout(()=>{btn.textContent=old;btn.disabled=!anyCard();refreshAll()},1500)}
-$('backupAll').onclick=()=>backup({all:1},$('backupAll'));
-
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;localStorage.mcTab=tab;
-  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));renderList()});
-document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
+  for(const g of grouped(saves)){
+    const a=el('article','game'),h=el('div','gh'),t=el('div','gt');a.dataset.title=g.id;
+    t.append(el('h2',null,g.name),el('p',null,g.type+', '+(!con&&everyCard()?plural(g.n,'copy','copies'):plural(g.n,'save'))));
+    h.append(gameArt(g.id),t);
+    if(con&&g.n>1){const b=button('btn','tocard','Back up game',()=>backup({title:g.id}),'Back up all saves of '+g.name);b.disabled=!has;b.dataset.f=g.id;h.append(b)}
+    a.append(h);
+    for(const u of g.users){const s=el('section','us'),l=el('div');for(const x of u.saves)l.append(saveRow(x));s.append(el('h3',null,u.name),l);a.append(s)}
+    list.append(a)}
+  if(focus){const b=document.querySelector('[data-f="'+CSS.escape(focus)+'"]');if(b)b.focus({preventScroll:true})}
+  const e=$('empty');e.hidden=!!saves.length;if(saves.length)return;
+  const here=con?'the console':'the card',there=con?'the card':'the console',other=q?savesOn(con?'card':'console').length:0;
+  setText(e.firstElementChild,q?`Nothing on ${here} matches “${q}”`:!con&&!has?'No memory card':'No saves on '+here);
+  setText(e.lastElementChild,q?(other?plural(other,'match','matches')+` on ${there}.`:'Try the game, the profile or the save name.')
+    :con?'Play something and save. It shows up here on its own.':has?'Back up from the console and the copies show up here.'
+    :drives().length?'Press “No card” at the top to use one of the connected drives.':'Plug a USB drive into the PS5.')}
+function show(v){side=v;store.set('mcSide',v);renderList();scrollTo(0,0)}
+$('sideConsole').onclick=()=>show('console');$('sideCard').onclick=()=>show('card');
 $('q').oninput=renderList;
+
+async function backup(what){
+  hold('Copying');
+  const q=Object.entries(what).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')+(sel>=0?'&usb='+sel:'');
+  try{await post('/api/mc/backup?'+q);quiet=0}catch(e){release();say('Backup failed: '+e.message,1)}}
+$('backupAll').onclick=()=>backup({all:1});
 
 /* ── import dialog ── */
 function openImport(s){
-  dlg={save:s,uid:null,busy:false};
-  $('dTitle').textContent=(s.title_name||s.title_id)+' · '+saveLabel(s);
-  $('dMeta').textContent=`${cardName(s.usb)} (usb${s.usb}) · ${s.id} · ${fmt(s.size)} · saved ${when(s.mtime)} · from ${s.user_name||s.uid}`;
-  $('dPrev').checked=false;$('dPrevBox').hidden=!s.has_previous;$('dErr').hidden=true;$('dGo').textContent='IMPORT ▸';
-  const box=$('dUsers');box.replaceChildren();
-  const users=(status&&status.users)||[];
-  if(!users.length)box.append(el('div','note','No profiles were found on this console.'));
-  for(const u of users){const b=el('button');b.append(u.name,el('small',null,u.id+(u.id===s.uid?' · same id as the card copy':'')));
-    b.onclick=()=>{dlg.uid=u.id;dlg.user=u.name;box.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));dlgRefresh()};box.append(b)}
-  if(users.length===1)box.firstChild.click(); else dlgRefresh();
-  $('veil').classList.add('show')}
-function dlgRefresh(){
-  const s=dlg.save, clash=dlg.uid&&consoleSaves.find(c=>c.uid===dlg.uid&&c.title_id===s.title_id&&c.save===s.save);
-  $('dWarn').hidden=!clash;$('dAuto').hidden=!(status&&status.watcher.enabled);
-  if(clash)$('dWarn').textContent=`${dlg.user} already has this save (${when(clash.mtime)}). Importing replaces it.`;
-  $('dGo').disabled=!dlg.uid||dlg.busy;$('dGo').textContent=dlg.busy?'IMPORTING…':clash?'REPLACE & IMPORT ▸':'IMPORT ▸'}
-function closeImport(){if(dlg&&dlg.busy)return;$('veil').classList.remove('show');dlg=null}
-$('dCancel').onclick=closeImport;
-$('veil').addEventListener('click',e=>{if(e.target===$('veil'))closeImport()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeImport()});
+  dlg={save:s,uid:null,user:'',busy:false};
+  setText($('dTitle'),s.title_name||s.title_id);
+  setText($('dMeta'),`${saveLabel(s)}, saved ${when(s.mtime)} by ${s.user_name||s.uid}, ${fmt(s.size)}, on ${cardName(s.usb)}`);
+  $('dPrev').checked=false;$('dPrevBox').hidden=!s.has_previous;$('dErr').hidden=true;
+  const box=$('dUsers'),users=[...status.users||[]].sort((a,b)=>a.name.localeCompare(b.name));box.replaceChildren();
+  if(!users.length)box.append(el('p','hint','No profiles were found on this console.'));
+  for(const u of users){const l=el('label'),r=el('input');r.type='radio';r.name='profile';
+    r.onchange=()=>{dlg.uid=u.id;dlg.user=u.name;importState()};
+    l.append(r,el('b',null,u.name),el('small',null,u.id===s.uid?'made this save':u.id));box.append(l)}
+  if(users.length===1)box.querySelector('input').click();
+  importState();$('imp').showModal()}
+function importState(){
+  const s=dlg.save,clash=dlg.uid&&consoleSaves.find(c=>c.uid===dlg.uid&&c.title_id===s.title_id&&c.save===s.save);
+  $('dWarn').hidden=!clash;if(clash)setText($('dWarn'),`${dlg.user} already has this save, from ${when(clash.mtime)}. Importing replaces it.`);
+  $('dAuto').hidden=!status.watcher.enabled;$('dGo').disabled=!dlg.uid;setText($('dGo'),clash?'Replace and import':'Import')}
+$('dCancel').onclick=()=>$('imp').close();
 $('dGo').onclick=async()=>{
-  if(!dlg||!dlg.uid||dlg.busy)return;
-  dlg.busy=true;dlgRefresh();$('dErr').hidden=true;$('dCancel').disabled=true;
-  const s=dlg.save;setTimeout(poll,300); // show the pause on the status line right away
-  try{const r=await post(`/api/mc/import?usb=${s.usb}&id=${encodeURIComponent(s.id)}&uid=${encodeURIComponent(dlg.uid)}${$('dPrev').checked?'&previous=1':''}`);
-    note(`imported ${s.title_name||s.title_id} to ${dlg.user}`+(r.warning?' ('+r.warning+')':''),'p');
-    dlg.busy=false;$('dCancel').disabled=false;closeImport();refreshAll()}
-  catch(e){dlg.busy=false;$('dCancel').disabled=false;$('dErr').textContent=e.message;$('dErr').hidden=false;dlgRefresh()}};
+  const d=dlg,s=d.save;if(!d.uid||d.busy)return;
+  d.busy=true;$('dErr').hidden=true;hold('Importing '+(s.title_name||s.title_id));
+  try{
+    const r=await post(`/api/mc/import?usb=${s.usb}&id=${encodeURIComponent(s.id)}&uid=${encodeURIComponent(d.uid)}${$('dPrev').checked?'&previous=1':''}`);
+    d.busy=false;release();$('imp').close();
+    say(`Imported ${s.title_name||s.title_id} to ${d.user}`+(r.warning?'. '+r.warning:''));poll(true)}
+  catch(e){d.busy=false;release();setText($('dErr'),e.message);$('dErr').hidden=false}};
 
-/* ── polling ── */
-let failures=0;
+/* ── memory cards ── */
+let drivesKey='';
+function renderDrives(){
+  const key=JSON.stringify([sel,drives()]);if(key===drivesKey)return;drivesKey=key;
+  const ds=drives(),cs=cards(),one=cs.find(c=>c.usb===sel)||(cs.length===1?cs[0]:null),live=new Set(['chip']),box=$('drives');
+  const chip=turning('chip',one?cardName(one.usb):'',cs.length?'card':'idle');if(!chip.isConnected)$('chipCard').replaceChildren(chip);
+  setText($('chipName'),!cs.length?'No card':one?cardName(one.usb):cs.length+' cards');
+  box.replaceChildren();
+  if(!ds.length)box.append(el('p','hint','Plug a USB drive into the PS5. It becomes the memory card.'));
+  if(cs.length>1){
+    const r=el('div','drv'),i=el('div','di');r.dataset.usb='all';
+    i.append(el('b',null,'Every card'),el('small',null,`${plural(cs.reduce((n,c)=>n+c.saves,0),'copy','copies')}. Backups go to all of them.`));
+    r.append(i,pickButton(-1,'every card'));box.append(r)}
+  for(const d of ds){
+    const n=cardName(d.usb),r=el('div','drv'),i=el('div','di');r.dataset.usb=d.usb;live.add(d.usb);
+    i.append(el('b',null,n),el('small',null,d.card?`${plural(d.saves,'save')}, ${fmt(d.free)} free`:'Not a memory card'));
+    if(d.card&&d.label)i.append(el('small',null,'USB '+d.usb));
+    r.append(turning(d.usb,d.card?n:'',d.card?'card':'idle'),i);
+    if(d.card){
+      if(cs.length>1)r.append(pickButton(d.usb,n));
+      const b=button('btn icon','pencil','',()=>rename(d),'Rename '+n);b.dataset.f='ren'+d.usb;r.append(b)}
+    else r.append(button('btn','','Use as card',async b=>{b.disabled=true;
+      try{await post('/api/mc/card_init?usb='+d.usb);say(n+' is now a memory card');await poll(true)}catch(e){say(e.message,1);b.disabled=false}},`Use ${n} as a memory card`));
+    box.append(r)}
+  for(const [k,e] of [...mcIcons])if(!live.has(k)&&!e.canvas.isConnected)mcIcons.delete(k)}
+function pickButton(u,name){const on=sel===u,b=button('btn'+(on?' pri':''),on?'check':'',on?'Showing':'Show',()=>pick(u),(on?'Showing ':'Show ')+name);b.setAttribute('aria-pressed',on);return b}
+function pick(u){sel=u;store.set('mcSel',u<0?'':u);render();renderList();$('cardsD').close()}
+async function rename(d){
+  const name=prompt('Name for this card. It is written on the card itself.',d.label||'');if(name==null)return;
+  try{await post(`/api/mc/label?usb=${d.usb}&name=${encodeURIComponent(name.trim())}`);await poll(true)}catch(e){say('Could not rename it: '+e.message,1)}}
+
+/* ── settings ── */
+const CHECKS={cEnabled:'enabled',cPrev:'keep_previous',cNotify:'notify',cSys:'include_system_backups',cAll:'all_drives'};
+const NUMS={cPoll:'poll_seconds',cSettle:'settle_seconds',cMin:'min_interval_seconds'};
+for(let n=-1;n<8;n++){const o=el('option',null,n<0?'Every card':'Only USB '+n);o.value=n;$('cUsb').append(o)}
+function fillSettings(c){
+  for(const k in CHECKS)$(k).checked=c[CHECKS[k]];
+  for(const k in NUMS)$(k).value=c[NUMS[k]];
+  $('cUsb').value=c.usb}
+$('setForm').addEventListener('input',()=>settingsDirty=true);
+$('setD').addEventListener('close',()=>{settingsDirty=false;if(status)fillSettings(status.settings)}); // closed without saving
+$('setForm').onsubmit=async e=>{
+  e.preventDefault();const b={usb:+$('cUsb').value};
+  for(const k in CHECKS)b[CHECKS[k]]=$(k).checked;
+  for(const k in NUMS)b[NUMS[k]]=+$(k).value;
+  $('saveSet').disabled=true;
+  try{await post('/api/mc/settings',b);await poll(true);$('setD').close();say('Settings saved')}catch(x){say('Settings not saved: '+x.message,1)}
+  $('saveSet').disabled=false};
+$('auto').onclick=async()=>{
+  const on=!status.watcher.enabled;$('auto').disabled=true;
+  try{await post('/api/mc/settings',{enabled:on});say(on?'Auto backup is on':'Auto backup is off. Saves are only copied when you ask.')}catch(e){say(e.message,1)}
+  await poll(true);$('auto').disabled=!status};
+
+$('chip').onclick=()=>$('cardsD').showModal();
+$('gear').onclick=()=>$('setD').showModal();
+for(const d of [$('imp'),$('cardsD'),$('setD')]){
+  const x=d.querySelector('.x');if(x)x.onclick=()=>d.close();
+  d.addEventListener('click',e=>{if(e.target===d)d.close()})} // the backdrop
+
+/* ── status ── */
+function headline(){
+  const cs=cards(),one=cs.find(c=>c.usb===sel),w=one||status.watcher;
+  if(failures>1)return 'Lost contact with the console';
+  if(!cs.length)return drives().length?'Choose a drive to use':'Plug in a USB drive';
+  if(w.waiting)return plural(w.waiting,'save')+' to copy';
+  return w.synced<status.watcher.console_saves?'Newer saves on the card':'Every save is copied'}
+let lastError=null;
+function render(){
+  renderDrives();setText($('chipText'),headline());
+  const a=$('auto');a.disabled=false;a.setAttribute('aria-checked',status.watcher.enabled);
+  // the page has no log: only an error that is new is worth a word
+  const e=status.activity.find(x=>x.kind==='error'),id=e?e.at+e.text:'';
+  if(lastError!==null&&id&&id!==lastError)say(e.text,1);
+  lastError=id;
+  setText($('ver'),'v'+String(status.version).replace(/^v/,''));
+  if(!settingsDirty&&!$('setD').open)fillSettings(status.settings)}
+
+let lastSeen='', lastLoad=0, loading=null, listKey='';
+async function loadLists(){
+  while(loading)await loading; // what is on its way may already be old
+  return loading=(async()=>{
+    try{const [c,k]=await Promise.all([api('/api/mc/card'),api('/api/mc/console')]);
+      cardSaves=c.saves;consoleSaves=k.saves;lastLoad=Date.now();
+      const key=JSON.stringify([c.saves,k.saves,sel,drives().map(d=>[d.usb,d.card,d.label])]);
+      if(key!==listKey){listKey=key;renderList()}}
+    catch(e){say('Could not load the saves: '+e.message,1)}
+    loading=null})()}
 async function poll(force){
-  try{status=await api('/api/mc/status');failures=0;renderStatus(status);
-    const a=status.activity[0], seen=(a?a.at+a.text:'')+'|'+status.drives.map(d=>d.usb+':'+d.card+':'+d.saves+':'+d.label).join(',')+'|'+status.job.active;
-    if(force||seen!==lastSeen||Date.now()-lastListLoad>20000){lastSeen=seen;await loadLists()}}
-  catch(e){if(++failures>=2){$('watch').className='watch off';$('watchText').textContent='Lost contact with the console. Is the payload still running?';
-    $('cardpill').classList.add('off');$('cardpill').replaceChildren('console ',el('b',null,'offline'))}}}
-const refreshAll=()=>poll(true);
-(async function loop(){await poll();setTimeout(loop,document.hidden?6000:2000)})();
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),10000); // a console that went away must not hold the page
+  try{
+    status=await api('/api/mc/status',{signal:stop.signal});failures=0;
+    if(sel>=0&&!cards().some(c=>c.usb===sel)){sel=-1;store.set('mcSel','')}
+    const a=status.activity[0],seen=JSON.stringify([a&&[a.at,a.text],drives().map(d=>[d.usb,d.card,d.saves,d.label]),status.job.active]);
+    if(force||seen!==lastSeen||Date.now()-lastLoad>20000){lastSeen=seen;await loadLists()}
+    render();copying(status)}
+  catch(e){if(++failures>1){setText($('chipText'),'Lost contact with the console');$('auto').disabled=true;if(!(dlg&&dlg.busy))release()}}
+  clearTimeout(timer)}
+hold('Reading the card');
+(async function loop(){await poll();setTimeout(loop,document.hidden?6000:held?500:2000)})();
 </script>
 <script type="text/plain" id="card3d">
 /*__CARD3D__*/
@@ -539,27 +622,22 @@ window.mcSpritesStart=function(){
     const cv=e.canvas,c=cv.getContext('2d'),k=cv.width/CARDS.w;
     c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,cv.width,cv.height);
     c.drawImage(img,(frame%CARDS.cols)*CARDS.w,Math.floor(frame/CARDS.cols)*CARDS.h,CARDS.w,CARDS.h,0,0,cv.width,cv.height);
-    if(!label||!e.text||label.f<0.08)return;
+    if(e.mode!=='card'||!e.text||label.f<0.08)return;
     const l=labelCanvas(e.text),[tl,tr,bl]=label.q;
     c.setTransform(k*(tr[0]-tl[0])/l.width,k*(tr[1]-tl[1])/l.width,k*(bl[0]-tl[0])/l.height,k*(bl[1]-tl[1])/l.height,k*tl[0],k*tl[1]);
     c.globalAlpha=Math.min(1,label.f*1.15);c.drawImage(l,0,0);
     c.setTransform(1,0,0,1,0,0);c.globalAlpha=1}
-  let last=-1e9;
   function tick(time){
-    requestAnimationFrame(tick);
+    setTimeout(()=>requestAnimationFrame(tick),40); // a full turn has 96 frames, about 17 a second
     if(document.hidden)return;
-    const go=time-last>=32; if(go)last=time;
     for(const e of mcIcons.values()){
-      if(!e.canvas.isConnected)continue;
-      const turning=e.mode!=='idle'&&!still.matches;
-      const angle=e.angle!=null?e.angle:turning?time*CARDS.speed+(e.phase||0):STILL;
-      let frame,label=null;
-      if(e.mode!=='all'&&angle===STILL){frame=CARDS.still;label=CARDS.stillLabel}
-      else{const i=Math.round((((angle%TAU)+TAU)%TAU)/TAU*CARDS.n)%CARDS.n;frame=e.mode==='all'?CARDS.n+i:i;if(e.mode!=='all')label=CARDS.card[i]}
-      if(!e.dirty&&(e.sf===frame&&e.st===e.text||(!go&&e.sf!=null)))continue;
-      e.dirty=false;e.sf=frame;e.st=e.text;draw(e,frame,e.mode==='card'?label:null)}}
+      if(!e.canvas.isConnected||!e.canvas.offsetParent)continue; // gone, or in a closed dialog
+      const angle=e.angle!=null?e.angle:e.mode!=='idle'&&!still.matches?time*CARDS.speed+(e.phase||0):STILL;
+      const i=Math.round((((angle%TAU)+TAU)%TAU)/TAU*CARDS.n)%CARDS.n,frame=angle===STILL?CARDS.still:i;
+      if(!e.dirty&&e.sf===frame)continue;
+      e.dirty=false;e.sf=frame;draw(e,frame,angle===STILL?CARDS.stillLabel:CARDS.card[i])}}
   img.onload=()=>{S.ready=true;for(const e of mcIcons.values())e.dirty=true;requestAnimationFrame(tick)};
-  img.src='/cards.webp?v='+CARDS.n;
+  img.src='/cards.webp?v='+CARDS.w+'-'+CARDS.n; // kept by the browser for good: a new sheet needs a new address
 };
 /* Real 3D where there is WebGL; three.js is not even fetched where there is none. */
 if(window.WebGLRenderingContext){const m=document.createElement('script');m.type='module';m.textContent=document.getElementById('card3d').textContent;document.body.append(m)}

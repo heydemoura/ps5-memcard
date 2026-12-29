@@ -1,9 +1,8 @@
 // Spinning PS1-style memory card icons, drawn with three.js.
 //
 // The page keeps window.mcIcons: Map key -> { canvas, text, mode, phase, angle, font } where
-// mode is 'card' (spins, text is written on its label), 'idle' (a drive that is
-// not a card: still) or 'all' (two cards). One shared WebGL renderer draws every
-// icon in turn and copies the result into the icon's own 2D canvas, so there is
+// mode is 'card' (spins, text is written on its label) or 'idle' (a drive that is
+// not a card: still). One shared WebGL renderer draws every icon in turn and copies the result into the icon's own 2D canvas, so there is
 // a single GL context however many cards are plugged in, and the tiles can be
 // rebuilt freely as long as they keep their canvas element.
 //
@@ -189,14 +188,14 @@ if (renderer) {
   const camera = new THREE.PerspectiveCamera(26, 46 / 60, 10, 600);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3d48, 1.3));
   const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(40, 70, 130); scene.add(key);
-  // rim lights in the page's green and violet, from behind so the front stays grey
-  const rimA = new THREE.DirectionalLight(0x39ff9f, 0.8); rimA.position.set(-110, 40, -150); scene.add(rimA);
-  const rimB = new THREE.DirectionalLight(0x7c5cff, 0.8); rimB.position.set(110, -30, -150); scene.add(rimB);
+  // rim lights in the page's blue, from behind so the front stays grey
+  const rimA = new THREE.DirectionalLight(0x8db8ff, 0.8); rimA.position.set(-110, 40, -150); scene.add(rimA);
+  const rimB = new THREE.DirectionalLight(0x8db8ff, 0.5); rimB.position.set(110, -30, -150); scene.add(rimB);
 
   const tilt = new THREE.Group(); tilt.rotation.set(-0.3, 0, -0.1); scene.add(tilt);
   const spin = new THREE.Group(); tilt.add(spin);
-  const a = buildCard(), b = buildCard();
-  spin.add(a, b);
+  const card = buildCard();
+  spin.add(card);
 
   const decals = new Map(); // label text -> texture
   const decal = (text, font) => {
@@ -237,39 +236,28 @@ if (renderer) {
     if (!w || !h) return;
     if (w !== rw || h !== rh) { renderer.setSize(w, h, false); rw = w; rh = h; }
     camera.aspect = w / h;
-    const two = e.mode === 'all';
-    camera.position.set(0, 0, two ? 205 : 172);
+    camera.position.set(0, 0, 184); // far enough that no corner leaves the picture as it turns
     camera.updateProjectionMatrix();
     const turning = e.mode !== 'idle' && !still.matches;
     // e.angle pins the view (used by the tests); otherwise cards turn and idle drives stand still
     spin.rotation.y = e.angle != null ? e.angle : turning ? time * 0.0011 + (e.phase || 0) : -0.55;
-    a.userData.face.material.map = decal(e.mode === 'card' ? e.text || '' : '', e.font);
-    b.visible = two;
-    if (two) {
-      a.position.set(-8, 2, 7); a.rotation.z = 0.12;
-      b.position.set(9, -2, -7); b.rotation.z = -0.1;
-      b.userData.face.material.map = decal('');
-    } else { a.position.set(0, 0, 0); a.rotation.z = 0; }
+    card.userData.face.material.map = decal(e.mode === 'card' ? e.text || '' : '', e.font);
     renderer.render(scene, camera);
-    e.label = labelQuad(a.userData.face, w, h);
+    e.label = labelQuad(card.userData.face, w, h);
     const c = cv.getContext('2d');
     c.clearRect(0, 0, w, h);
     c.drawImage(renderer.domElement, 0, 0, w, h);
     e.drawn3d = true;
   }
 
-  // Turning cards are redrawn at about 30 fps: a slow turn looks the same and costs half.
-  // New or changed icons are drawn on the next frame regardless.
-  let last = -1e9;
+  // Redrawn at about 30 fps: a slow turn looks the same and costs half.
   function frame(time) {
-    requestAnimationFrame(frame);
+    setTimeout(() => requestAnimationFrame(frame), 25);
     if (document.hidden) return;
-    const tick = time - last >= 32;
-    if (tick) last = time;
     for (const e of window.mcIcons.values()) {
-      if (!e.canvas.isConnected) continue;
+      if (!e.canvas.isConnected || !e.canvas.offsetParent) continue; // gone, or in a closed dialog
       const moving = e.mode !== 'idle' && !still.matches && e.angle == null;
-      if ((moving && tick) || !e.drawn3d || e.dirty) { e.dirty = false; draw(e, time); }
+      if (moving || !e.drawn3d || e.dirty) { e.dirty = false; draw(e, time); }
     }
   }
   renderer.domElement.addEventListener('webglcontextlost', ev => ev.preventDefault());

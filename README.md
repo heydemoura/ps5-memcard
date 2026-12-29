@@ -3,14 +3,13 @@
 A memory card for a jailbroken PS5. The payload watches every save on the console
 (PS5 and PS4 titles, all profiles) and keeps a copy on a USB drive under `/memcard`.
 Several drives can be memory cards at once; every card gets every save.
-Its web page shows what is on each card, imports any card save into any profile on
-the console, and backs up a save on demand.
+Its web page lists the saves on the console and on each card, imports any card save
+into any profile on the console, and backs up a save on demand.
 
 ![The page](docs/screenshot.png)
 
 Built on [Garlic SaveMgr](https://github.com/earthonion/garlic-savemgr) by earthonion:
-the native save mounting, re-signing and import code is Garlic's. The page follows
-the look of [sendpayload.pages.dev](https://sendpayload.pages.dev).
+the native save mounting, re-signing and import code is Garlic's.
 
 ## Use
 
@@ -33,12 +32,19 @@ Loading the payload also:
 The shortcut stays on the Media tab after a reboot, but it only has a page to open
 while the payload is loaded. Delete it like any other app if you no longer want it.
 
-| Tab | What you get |
+The page is one list, grouped by game and then by user, with a bar on top:
+
+| | |
 | --- | --- |
-| **Drive tiles** | One per connected USB drive: its name, saves, free space, and a turning PS1-style memory card with the card's name on its label. Click a card to work with that card only, the pencil to name it, **Use as card** to start using a drive that is not a card yet. |
-| **On the card** | Every save on the selected card (or all cards), grouped by game, with the profile it came from. **Import** copies it into the profile you pick. **×** deletes that copy. |
-| **On this console** | Every save on the console and whether it is on each card yet. **Back up** copies one now, **Back up game** / **Back up all** do the same in bulk, to the selected card or to all of them. |
-| **Status** | Counters, the running copy, an activity log, and the settings. |
+| **Console** | Every save on the console and whether it is on the card yet (on each card, where they differ). **Back up** copies one now, **Back up game** / **Back up all** do the same in bulk, to the card that is shown or to all of them. |
+| **Memory card** | Every save on the card, and how it compares with the console. **Import** copies it into the profile you pick. The bin deletes that copy. |
+| **The turning card** | The name of the card and whether everything is copied. Press it for the connected drives: show one card only, name it, or **Use as card** to start using a drive that is not a card yet. |
+| **Auto** | Automatic backup, on or off. |
+| **Settings** | Everything else. |
+
+While anything is copied, in either direction and also when it starts by itself, a CD
+spins over the page and nothing can be pressed until it is done. There is no log on the
+page; a new error is shown for a few seconds, and `GET /api/mc/status` has the history.
 
 ## Several memory cards
 
@@ -46,8 +52,8 @@ while the payload is loaded. Delete it like any other app if you no longer want 
   plugged in gets every save, and each keeps its own index, so cards can come and
   go: a card that was away catches up when it is back.
 - With no card connected, the first drive becomes one by itself.
-- Any other drive is left untouched until you press **Use as card** on its tile
-  (or switch on *use every connected USB drive as a memory card* in Settings).
+- Any other drive is left untouched until you press **Use as card** on it
+  (or switch on *Use every USB drive as a card* in Settings).
 - *Back up to* in Settings can limit everything to the drive on one port.
 - A card can be given a name. It is stored on the card (`/memcard/label.txt`), so
   it follows the drive from port to port and console to console.
@@ -64,7 +70,7 @@ while the payload is loaded. Delete it like any other app if you no longer want 
   save changed while it was being copied, the copy is thrown away and retried.
 - The previous copy of each save is kept as `<save>.prev` and can be imported too.
 - An older console save never replaces a newer card copy by itself (shown as
-  *card is newer*). Backing it up by hand overrides that.
+  *Card is newer*). Backing it up by hand overrides that.
 - All of the above is tracked per card.
 - Nothing is written unless `/mnt/usbN` is a real mounted drive.
 - One console notification per pass, none over a running game.
@@ -75,8 +81,8 @@ while the payload is loaded. Delete it like any other app if you no longer want 
 - During an import automatic backup is paused, so it cannot copy a save that is being
   replaced. It goes back on by itself when the import ends, also when it fails. If it
   was off it stays off.
-- **Turning automatic backup off:** press *Turn off auto backup* on the status line
-  (or untick *back up automatically* in Settings). Nothing is copied by itself until you
+- **Turning automatic backup off:** use the *Auto* switch in the top bar
+  (or untick *Back up automatically* in Settings). Nothing is copied by itself until you
   turn it back on. *Back up* on a save still works, and so does importing. The choice is
   kept across restarts. Over HTTP: `POST /api/mc/settings` with `{"enabled":false}`.
 
@@ -123,9 +129,7 @@ still there; its page, cloud/FTP watcher and UI are not used.
 
 ## Home screen shortcut, icon and notifications
 
-- `assets/icon0.png` is the 3D card from `src/card3d.js` on the page's own
-  background (same colours and placement as the page, a little stronger so it
-  reads at icon size). `make icon` renders it again with `tools/make-icon.cjs`.
+- `assets/icon0.png` is the 3D card from `src/card3d.js` on a dark background. `make icon` renders it again with `tools/make-icon.cjs`.
 - `src/homescreen.c` writes a title directory `/user/app/MEMC00001` with
   `assets/param.json` (`applicationCategoryType` 65536 is a Media tab link,
   `deeplinkUri` is the page) and registers it with the system, the way ftpsrv,
@@ -140,7 +144,7 @@ still there; its page, cloud/FTP watcher and UI are not used.
 
 ## The card icons
 
-The memory card on each tile is a small three.js model built in code
+The memory card in the top bar and next to each drive is a small three.js model built in code
 (`src/card3d.js`): no model file, the print and the label are painted on a canvas.
 One WebGL context draws all of them. three.js itself (`vendor/`, MIT) is gzipped
 into the payload and served from the console, so the page needs no internet.
@@ -148,15 +152,14 @@ With "reduce motion" set the cards stand still.
 
 The PS5's own browser has no WebGL at all (no `WebGLRenderingContext`; checked on
 firmware 12.20). There the page plays the same model from frames rendered ahead of
-time: `assets/cards.webp` (96 frames per turn for one card and for two, plus a still
-one) and `assets/cards.json` (where the label lands in each frame, so the card's
+time: `assets/cards.webp` (96 frames per turn, plus a still one) and `assets/cards.json` (where the label lands in each frame, so the card's
 name is written onto it). three.js is not even downloaded then. `make sprites`
 renders both files again with `tools/make-sprites.cjs`; do that after changing
-`src/card3d.js`. If three.js cannot load at all, the tiles show a flat drawing.
+`src/card3d.js`. If three.js cannot load at all, the page shows a flat drawing.
 
-The rest of the page is kept light: it loads nothing from outside the console (system
-fonts, no web fonts), has no blurred see-through panels, no moving background and no
-full-screen overlays, and the only CSS animation is the small "watching" dot.
+The rest of the page is kept light: it loads nothing from outside the console (the
+font is inside the page), has no blurred see-through panels and no moving background,
+and the only CSS animation is the CD, which exists only while something is copied.
 
 ## Build
 
@@ -201,6 +204,7 @@ and browser tests only), PS4 saves, and moving a card between two consoles.
 - `src/homescreen.c`, `assets/`: Media tab shortcut, its icon, the toasts, and the card frames.
 - `tools/`: the icon and card frame renderers (`make icon`, `make sprites`).
 - `vendor/`: three.js r160 (MIT), served by the payload.
+- `assets/rubik.woff2`: the page's font, Rubik (SIL Open Font License, `assets/rubik.LICENSE`).
 - `src/main.c`, `src/CMP/`: Garlic SaveMgr, with the glue marked `memcard glue`.
 - `tests/`: host test, simulator, browser tests.
 
@@ -208,4 +212,5 @@ and browser tests only), PS4 saves, and moving a card between two consoles.
 
 Garlic SaveMgr by earthonion and contributors. Upstream ships without a license
 file; `src/main.c` and `src/CMP/` are their work, adapted here. three.js
-(`vendor/`) is MIT licensed.
+(`vendor/`) is MIT licensed. Rubik is by The Rubik Project Authors, under the SIL Open
+Font License.
