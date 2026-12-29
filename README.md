@@ -92,12 +92,18 @@ All of this is in Settings on the page, stored in `/data/memcard/config.json`.
 
 ```
 /memcard/index.tsv                      what was copied, from which save state
+/memcard/titles.tsv                     names of the games backed up so far, by title ID
 /memcard/label.txt                      name of the card (optional)
 /memcard/<user id>/profile.txt          name of the profile
 /memcard/<user id>/<TITLE>/<save>       the save image, byte for byte
 /memcard/<user id>/<TITLE>/<save>.prev  the copy before that
 /memcard/<user id>/<TITLE>/<name>.bin   PS4 sealed key that belongs to the image
 ```
+
+`titles.tsv` grows with every game that is backed up. A save of a game that is not
+installed is listed under the name in that table; the title ID is shown only when the
+game was never backed up to a connected card while it was installed. The name stays when the save is deleted,
+and lines (`PPSA01234<tab>Name`) can be added by hand.
 
 A decrypted save folder (with `sce_sys/`, as exported by Garlic SaveMgr together
 with its `chives.json`) dropped into `/memcard/<user id>/<TITLE>/` is listed and

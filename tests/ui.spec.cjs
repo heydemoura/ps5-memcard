@@ -46,6 +46,24 @@ test.afterEach(async () => {
   if (root && fs.existsSync(root)) fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('a save of a game that is not installed shows the name kept on the card', async ({ page }) => {
+  await startSim(['--no-usb']);
+  fs.mkdirSync(card(), { recursive: true });
+  fs.writeFileSync(card('titles.tsv'), '#ps5-memcard-titles v1\ttitle_name\nPPSA21564\tASTRO BOT\n');
+  for (const id of ['PPSA21564', 'PPSA99999']) {
+    fs.mkdirSync(card('10000000', id), { recursive: true });
+    fs.writeFileSync(card('10000000', id, 'sdimg_SAVE'), '\x02save');
+  }
+  await post('/sim/usb?on=1');
+  await synced(7);
+  expect(fs.readFileSync(card('titles.tsv'), 'utf8')).toContain('PPSA02530\tReturnal\n'); // backed up just now
+  await page.goto(base);
+  await toCard(page);
+  await expect(game(page, 'ASTRO BOT')).toHaveCount(1);
+  await expect(game(page, 'PPSA21564')).toHaveCount(0); // the name instead of the id
+  await expect(game(page, 'PPSA99999')).toHaveCount(1); // not in the table: the id
+});
+
 test('each side lists its saves, by game and then by user', async ({ page }) => {
   await startSim();
   await synced(7);

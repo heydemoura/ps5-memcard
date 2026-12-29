@@ -181,56 +181,64 @@
  static int   g_ed_dirty = 0;        /* has unsaved edits */
 
  /* ── Title name lookup from app.db ──────────────────────────────── */
- typedef struct {
+ /* Entries are only ever added and never freed, so readers need no lock. */
+ typedef struct title_entry {
+     struct title_entry *next;
      char title_id[32];
      char title_name[256];
  } title_entry_t;
 
  static title_entry_t *g_titles = NULL;
- static int g_title_count = 0;
- static int g_title_cap = 0;
 
+ static const char *lookup_title(const char *title_id) {
+     for (title_entry_t *t = __atomic_load_n(&g_titles, __ATOMIC_ACQUIRE); t; t = t->next)
+         if (strcmp(t->title_id, title_id) == 0)
+             return t->title_name;
+     return NULL;
+ }
+
+ /* Reads the names again when app.db changed since the last time, so that games
+  * installed while the payload runs are known too. */
  static void load_app_db(void) {
+     static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+     static struct stat seen;
      const char *db_path = "/system_data/priv/mms/app.db";
+     struct stat now;
+     memset(&now, 0, sizeof(now));
+     stat(db_path, &now);
      sqlite3 *db = NULL;
+     sqlite3_stmt *stmt = NULL;
+     int added = 0, rc = SQLITE_ERROR;
+
+     pthread_mutex_lock(&lock);
+     if (seen.st_mtime && seen.st_mtime == now.st_mtime && seen.st_size == now.st_size) goto done;
      if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) {
          printf("[memcard] Cannot open app.db: %s\n", sqlite3_errmsg(db));
-         if (db) sqlite3_close(db);
-         return;
+         goto done;
      }
-     sqlite3_stmt *stmt = NULL;
      const char *sql = "SELECT titleId, titleName FROM tbl_contentinfo WHERE titleName IS NOT NULL";
      if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) != SQLITE_OK) {
          printf("[memcard] SQL error: %s\n", sqlite3_errmsg(db));
-         sqlite3_close(db);
-         return;
+         goto done;
      }
-     while (sqlite3_step(stmt) == SQLITE_ROW) {
+     while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
          const char *tid = (const char *)sqlite3_column_text(stmt, 0);
          const char *tname = (const char *)sqlite3_column_text(stmt, 1);
-         if (!tid || !tname) continue;
-         if (g_title_count >= g_title_cap) {
-             int newcap = g_title_cap ? g_title_cap * 2 : 64;
-             title_entry_t *p = realloc(g_titles, newcap * sizeof(title_entry_t));
-             if (!p) break;
-             g_titles = p;
-             g_title_cap = newcap;
-         }
-         title_entry_t *t = &g_titles[g_title_count++];
-         strncpy(t->title_id, tid, sizeof(t->title_id) - 1);
-         strncpy(t->title_name, tname, sizeof(t->title_name) - 1);
+         if (!tid || !tname || lookup_title(tid)) continue;
+         title_entry_t *t = calloc(1, sizeof(*t));
+         if (!t) break;
+         snprintf(t->title_id, sizeof(t->title_id), "%s", tid);
+         snprintf(t->title_name, sizeof(t->title_name), "%s", tname);
+         t->next = g_titles;
+         __atomic_store_n(&g_titles, t, __ATOMIC_RELEASE);
+         added++;
      }
-     sqlite3_finalize(stmt);
-     sqlite3_close(db);
-     printf("[memcard] Loaded %d title names from app.db\n", g_title_count);
- }
-
- static const char *lookup_title(const char *title_id) {
-     for (int i = 0; i < g_title_count; i++) {
-         if (strcmp(g_titles[i].title_id, title_id) == 0)
-             return g_titles[i].title_name;
-     }
-     return NULL;
+     if (rc == SQLITE_DONE) seen = now; /* otherwise (busy, for one) try again next time */
+     if (added) printf("[memcard] Loaded %d title names from app.db\n", added);
+ done:
+     if (stmt) sqlite3_finalize(stmt);
+     if (db) sqlite3_close(db);
+     pthread_mutex_unlock(&lock);
  }
 
  /* ── Account ID lookup via registry ─────────────────────────────── */
@@ -4714,6 +4722,10 @@ static int cloud_upload_zip_file(const cloud_config_t *cfg, const char *remote_d
 
  static void mc_cb_title_name(const char *title_id, char *out, size_t size) {
      const char *name = lookup_title(title_id);
+     if (!name) {
+         load_app_db(); /* installed since the last look? */
+         name = lookup_title(title_id);
+     }
      snprintf(out, size, "%s", name ? name : "");
  }
 

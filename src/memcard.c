@@ -18,6 +18,7 @@
 #define MC_TMP_SUFFIX ".mctmp"
 #define MC_PREV_SUFFIX ".prev"
 #define MC_INDEX_NAME "index.tsv"
+#define MC_TITLES_NAME "titles.tsv"
 #define MC_PROFILE_NAME "profile.txt"
 #define MC_LABEL_NAME "label.txt"
 #define MC_ACTIVITY_MAX 60
@@ -77,6 +78,11 @@ typedef struct {
     int usb; /* -1 = every card */
 } mc_request_t;
 
+typedef struct {
+    char title[32];
+    char name[96];
+} mc_title_t;
+
 /* One USB port. A connected drive is a memory card when it is "present" here. */
 typedef struct {
     int present;
@@ -84,6 +90,8 @@ typedef struct {
     char label[48];
     mc_index_t *index;
     int index_n, index_cap;
+    mc_title_t *titles; /* names of the games that were ever backed up to this card */
+    int titles_n, titles_cap;
     int synced, waiting; /* console saves, as of the last pass */
 } mc_card_t;
 
@@ -736,6 +744,20 @@ static void index_load(mc_card_t *c) {
     fclose(f);
 }
 
+/* Close tmp and put it in the place of path. */
+static int finish_file(FILE *f, const char *tmp, const char *path) {
+    int bad = ferror(f);
+    if (fflush(f) != 0) bad = 1;
+    fsync(fileno(f));
+    if (fclose(f) != 0 || bad) {
+        unlink(tmp);
+        return -1;
+    }
+    /* Some USB filesystems refuse to rename over an existing file. */
+    unlink(path);
+    return rename(tmp, path) < 0 ? -1 : 0;
+}
+
 static int index_save(mc_card_t *c) {
     if (!c->present) return -1;
     char path[MC_PATH + 32], tmp[MC_PATH + 48];
@@ -751,17 +773,79 @@ static int index_save(mc_card_t *c) {
                 (unsigned long long)e->hash, (long long)e->backed_at, e->is_ps4, e->title_name,
                 e->main_title, e->sub_title);
     }
-    int bad = ferror(f);
-    fflush(f);
-    fsync(fileno(f));
-    if (fclose(f) != 0 || bad) {
-        unlink(tmp);
-        return -1;
+    return finish_file(f, tmp, path);
+}
+
+/* ── Names of games, one table per card (g_st held) ─────────────── */
+
+static mc_title_t *title_find(mc_card_t *c, const char *title) {
+    for (int i = 0; i < c->titles_n; i++)
+        if (!strcmp(c->titles[i].title, title)) return &c->titles[i];
+    return NULL;
+}
+
+/* 1 when the table changed. */
+static int title_put(mc_card_t *c, const char *title, const char *name) {
+    if (!name[0]) return 0;
+    mc_title_t *t = title_find(c, title);
+    if (t && !strcmp(t->name, name)) return 0;
+    if (!t) {
+        if (c->titles_n >= c->titles_cap) {
+            int cap = c->titles_cap ? c->titles_cap * 2 : 64;
+            mc_title_t *p = realloc(c->titles, (size_t)cap * sizeof(*p));
+            if (!p) return 0;
+            c->titles = p;
+            c->titles_cap = cap;
+        }
+        t = &c->titles[c->titles_n++];
+        snprintf(t->title, sizeof(t->title), "%s", title);
     }
-    /* Some USB filesystems refuse to rename over an existing file. */
-    unlink(path);
-    if (rename(tmp, path) < 0) return -1;
-    return 0;
+    snprintf(t->name, sizeof(t->name), "%s", name);
+    return 1;
+}
+
+static int titles_save(mc_card_t *c) {
+    if (!c->present) return -1;
+    char path[MC_PATH + 32], tmp[MC_PATH + 48];
+    snprintf(path, sizeof(path), "%s/%s", c->path, MC_TITLES_NAME);
+    snprintf(tmp, sizeof(tmp), "%s%s", path, MC_TMP_SUFFIX);
+    FILE *f = fopen(tmp, "wb");
+    if (!f) return -1;
+    fprintf(f, "#ps5-memcard-titles v1\ttitle_name\n");
+    for (int i = 0; i < c->titles_n; i++)
+        fprintf(f, "%s\t%s\n", c->titles[i].title, c->titles[i].name);
+    return finish_file(f, tmp, path);
+}
+
+/* Call after index_load: names an older version left in the index are taken over. */
+static void titles_load(mc_card_t *c) {
+    c->titles_n = 0;
+    char path[MC_PATH + 32], line[512];
+    snprintf(path, sizeof(path), "%s/%s", c->path, MC_TITLES_NAME);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        while (fgets(line, sizeof(line), f)) {
+            line[strcspn(line, "\r\n")] = 0;
+            if (line[0] == '#') continue;
+            char *cur = line, *title = tsv_next(&cur), *name = tsv_next(&cur);
+            if (id_ok(title, sizeof(c->titles->title))) title_put(c, title, name);
+        }
+        fclose(f);
+    }
+    int added = 0;
+    for (int i = 0; i < c->index_n; i++)
+        if (!title_find(c, c->index[i].title))
+            added |= title_put(c, c->index[i].title, c->index[i].title_name);
+    if (added) titles_save(c);
+}
+
+/* The name of a game that is not installed, from whichever card knows it, or "". */
+static const char *card_title(const char *title) {
+    for (int n = 0; n < MC_MAX_USB; n++) {
+        mc_title_t *t = g_cards[n].present ? title_find(&g_cards[n], title) : NULL;
+        if (t) return t->name;
+    }
+    return "";
 }
 
 /* ── Pending table (g_st held) ──────────────────────────────────── */
@@ -975,12 +1059,14 @@ static int cards_refresh(void) {
             c->present = 1;
             snprintf(c->path, sizeof(c->path), "%s", path[n]);
             index_load(c);
+            titles_load(c);
             c->synced = c->waiting = 0;
             appeared[n] = 1;
             indexed[n] = c->index_n;
         } else if (!want[n] && c->present) {
             c->present = 0;
             c->index_n = 0;
+            c->titles_n = 0;
             c->synced = c->waiting = 0;
             pending_drop_card(n);
             vanished[n] = 1;
@@ -1218,14 +1304,17 @@ static int backup_one(const mc_save_t *s, const mc_slot_t *slot, const mc_config
         e.backed_at = now_wall();
         write_profile(card, s->uid, user);
         pthread_mutex_lock(&g_st);
-        int saved = -1;
+        int saved = -1, titles_bad = 0;
         mc_card_t *c = &g_cards[slot->usb];
         if (c->present && !strcmp(c->path, card)) {
+            if (!e.title_name[0]) snprintf(e.title_name, sizeof(e.title_name), "%s", card_title(e.title));
             index_put(c, &e);
             saved = index_save(c);
+            if (title_put(c, e.title, e.title_name)) titles_bad = titles_save(c) < 0;
         }
         pthread_mutex_unlock(&g_st);
         if (saved < 0) mc_log("[memcard] warning: could not write %s/%s\n", card, MC_INDEX_NAME);
+        if (titles_bad) mc_log("[memcard] warning: could not write %s/%s\n", card, MC_TITLES_NAME);
     }
 
     pthread_mutex_lock(&g_st);
@@ -1269,6 +1358,11 @@ static int card_file_exists(const char *card, const mc_save_t *s) {
 static void save_label(const mc_save_t *s, char *out, size_t size) {
     char name[96] = {0}, user[64] = {0};
     if (g_env.title_name) g_env.title_name(s->title, name, sizeof(name));
+    if (!name[0]) {
+        pthread_mutex_lock(&g_st);
+        snprintf(name, sizeof(name), "%s", card_title(s->title));
+        pthread_mutex_unlock(&g_st);
+    }
     if (g_env.user_name) g_env.user_name(s->uid, user, sizeof(user));
     snprintf(out, size, "%s: %s / %s", user[0] ? user : s->uid, name[0] ? name : s->title, s->name);
 }
@@ -1831,7 +1925,7 @@ static char *http_card(const char *url) {
         sb_put(&sb, ",\"title_id\":");
         sb_str(&sb, it->title);
         sb_put(&sb, ",\"title_name\":");
-        sb_str(&sb, it->title_name[0] ? it->title_name : ix ? ix->title_name : "");
+        sb_str(&sb, it->title_name[0] ? it->title_name : card_title(it->title));
         sb_put(&sb, ",\"save\":");
         sb_str(&sb, it->name);
         sb_put(&sb, ",\"main_title\":");
@@ -1914,7 +2008,7 @@ static char *http_console(void) {
         sb_put(&sb, ",\"title_id\":");
         sb_str(&sb, s->title);
         sb_put(&sb, ",\"title_name\":");
-        sb_str(&sb, names && names[i][0] ? names[i] : any_ix ? any_ix->title_name : "");
+        sb_str(&sb, names && names[i][0] ? names[i] : card_title(s->title));
         sb_put(&sb, ",\"save\":");
         sb_str(&sb, s->name);
         sb_put(&sb, ",\"main_title\":");
