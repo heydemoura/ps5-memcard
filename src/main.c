@@ -4221,6 +4221,16 @@ static int cloud_upload_zip_file(const cloud_config_t *cfg, const char *remote_d
      char id[256];
      char uid[16];
  } g_mc_import;
+ static int g_mc_import_paused; /* this request paused auto backup; guarded by g_mtx */
+
+ static int mc_is_import(const char *url) {
+     return strncmp(url, "/api/mc/import", 14) == 0 || strncmp(url, "/api/import_usb_save", 20) == 0;
+ }
+ static void mc_import_unpause(void) {
+     if (!g_mc_import_paused) return;
+     g_mc_import_paused = 0;
+     mc_import_end();
+ }
 
  void http_json(int sock, const char *json) {
      if (g_mc_import.active && pthread_equal(g_mc_import.thread, pthread_self())) {
@@ -4235,6 +4245,7 @@ static int cloud_upload_zip_file(const cloud_config_t *cfg, const char *remote_d
          }
          mc_import_result(g_mc_import.id, g_mc_import.uid, ok, detail);
          if (!g_mounted) mc_import_cleanup();
+         mc_import_unpause(); /* before the answer, so the page sees auto backup back on */
      }
      http_send(sock, "200 OK", "application/json", json, strlen(json));
  }
@@ -5258,7 +5269,16 @@ static int cloud_upload_zip_file(const cloud_config_t *cfg, const char *remote_d
          http_json(sock,"{\"error\":\"Transfer was cancelled or replaced\"}");
      else if(!tagged&&garlic_transfer_busy(&g_transfer)&&strcmp(url,"/api/log"))
          http_json(sock,"{\"error\":\"Encrypt/Decrypt is active; use its Cancel button first\"}");
-     else handle_request_inner(sock,iobuf,req,n);
+     else {
+         /* memcard glue: auto backup stands still during a card -> console import,
+          * whichever way the handler returns */
+         if (mc_is_import(url)) {
+             g_mc_import_paused = 1;
+             mc_import_begin();
+         }
+         handle_request_inner(sock,iobuf,req,n);
+         mc_import_unpause();
+     }
      pthread_mutex_unlock(&g_mtx);
      free(iobuf);
      garlic_transfer_detach(&g_transfer,job_slot,job_id,sock);

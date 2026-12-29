@@ -69,6 +69,12 @@ while the payload is loaded. Delete it like any other app if you no longer want 
 - Nothing is written unless `/mnt/usbN` is a real mounted drive.
 - One console notification per pass, none over a running game.
 
+- **Automatic backup is on by default**, and it only goes one way: console to card.
+  Nothing on a card is ever put on the console by itself; that takes an *Import*
+  on the page.
+- During an import automatic backup is paused, so it cannot copy a save that is being
+  replaced. It goes back on by itself when the import ends, also when it fails. If it
+  was off it stays off.
 - **Turning automatic backup off:** press *Turn off auto backup* on the status line
   (or untick *back up automatically* in Settings). Nothing is copied by itself until you
   turn it back on. *Back up* on a save still works, and so does importing. The choice is

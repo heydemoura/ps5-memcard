@@ -69,6 +69,13 @@ void mc_note_resume(void);
  * JSON body, or NULL when the URL is not one of ours. */
 char *mc_http(const char *method, const char *url, const char *body);
 
+/* Bracket every import of a save to the console, failed ones included. Automatic
+ * backup is paused in between (manual backups are not) and goes on afterwards;
+ * the "enabled" setting is left alone. begin waits for a running copy. The card
+ * never writes to the console by itself: importing is always asked for. */
+void mc_import_begin(void);
+void mc_import_end(void);
+
 /* Copy a card save to the staging dir so the importer never touches the card.
  * id is "<uid>/<TITLE>/<save>", usb the card it is on (-1: the first card that
  * has it). On success staged holds <stage_dir>/<TITLE>/<save>. */

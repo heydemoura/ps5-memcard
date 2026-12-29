@@ -2,7 +2,7 @@
  * tree, so the whole thing can be driven from a browser without a PS5.
  *
  *   make sim            -> http://127.0.0.1:8083/
- *   build/sim --port N --ui build/ui.html [--three build/three.module.min.js.gz] [--cards assets/cards.webp] [--root DIR] [--no-usb] [--empty]
+ *   build/sim --port N --ui build/ui.html [--three build/three.module.min.js.gz] [--cards assets/cards.webp] [--root DIR] [--import-ms N] [--no-usb] [--empty]
  *
  * Only the import is faked (the real one needs the console's save crypto): it
  * stages the card save exactly like the payload does, then drops the staged
@@ -31,6 +31,7 @@
 static char g_root[512], g_ui[512] = "build/ui.html", g_three[512] = "build/three.module.min.js.gz",
             g_cards[512] = "assets/cards.webp";
 static int g_mounted[MC_MAX_USB];
+static int g_import_ms = 600; /* the real import takes a moment too */
 static char g_running[32];
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -221,7 +222,7 @@ static void fake_import(int fd, const char *url) {
         snprintf(dir, sizeof(dir), "%s/%s/%s", home, ps4 ? "savedata" : "savedata_prospero", title);
         mkdirs(dir);
         snprintf(dst, sizeof(dst), "%s/%s", dir, name);
-        usleep(600000); /* the real import takes a moment too */
+        usleep((useconds_t)g_import_ms * 1000);
         ok = copy_file(staged, dst) == 0;
         if (ok && ps4 && !strncmp(name, "sdimg_", 6)) {
             char bsrc[1200], bdst[1200];
@@ -235,6 +236,13 @@ static void fake_import(int fd, const char *url) {
     if (ok) snprintf(json, sizeof(json), "{\"ok\":true,\"title_id\":\"%s\",\"dir_name\":\"%s\",\"main_title\":\"\",\"warning\":\"\"}", title, name);
     else snprintf(json, sizeof(json), "{\"error\":\"The simulator only imports save images\"}");
     reply_json(fd, json);
+}
+
+/* The same bracket the payload puts around its import handler. */
+static void paused_import(int fd, const char *url) {
+    mc_import_begin();
+    fake_import(fd, url);
+    mc_import_end();
 }
 
 static void *client(void *arg) {
@@ -332,7 +340,7 @@ static void *client(void *arg) {
         }
     } else if (!strncmp(url, "/api/mc/import", 14)) {
         if (strcmp(method, "POST")) reply_json(fd, "{\"error\":\"Use POST\"}");
-        else fake_import(fd, url);
+        else paused_import(fd, url);
     } else if (!strncmp(url, "/api/mc/", 8)) {
         char *json = mc_http(method, url, want ? body : NULL);
         if (json) reply_json(fd, json);
@@ -376,6 +384,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--three") && i + 1 < argc) snprintf(g_three, sizeof(g_three), "%s", argv[++i]);
         else if (!strcmp(argv[i], "--cards") && i + 1 < argc) snprintf(g_cards, sizeof(g_cards), "%s", argv[++i]);
         else if (!strcmp(argv[i], "--root") && i + 1 < argc) snprintf(g_root, sizeof(g_root), "%s", argv[++i]);
+        else if (!strcmp(argv[i], "--import-ms") && i + 1 < argc) g_import_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--no-usb")) usb = 0;
         else if (!strcmp(argv[i], "--empty")) empty = 1;
     }
