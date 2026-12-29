@@ -148,7 +148,7 @@ The memory card in the top bar and next to each drive is a small three.js model 
 (`src/card3d.js`): no model file, the print and the label are painted on a canvas.
 One WebGL context draws all of them. three.js itself (`vendor/`, MIT) is gzipped
 into the payload and served from the console, so the page needs no internet.
-With "reduce motion" set the cards stand still.
+With "reduce motion" set the cards and the lines behind the page stand still.
 
 The PS5's own browser has no WebGL at all (no `WebGLRenderingContext`; checked on
 firmware 12.20). There the page plays the same model from frames rendered ahead of
@@ -158,9 +158,11 @@ renders both files again with `tools/make-sprites.cjs`; do that after changing
 `src/card3d.js`. If three.js cannot load at all, the page shows a flat drawing.
 
 The rest of the page is kept light: it loads nothing from outside the console (the
-font is inside the page), has no blurred see-through panels and no moving background
-(the dithered arc is one small canvas, painted once per window size),
-and the only CSS animation is the CD, which exists only while something is copied.
+font is inside the page) and has no blurred see-through panels. The grainy lines
+behind it are one small canvas, painted ten times a second; they stop while something
+is copied, in a hidden tab and with "reduce motion", and are left out when more
+contrast is asked for. The only CSS animation is the CD, which exists only while
+something is copied.
 
 ## Build
 

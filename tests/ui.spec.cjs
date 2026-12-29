@@ -702,32 +702,75 @@ test('the page stays light: nothing from outside the console, no blur, no animat
   expect(await page.evaluate(() => document.fonts.check('16px Rubik') && [...document.fonts].map(f => f.status).join())).toBe('loaded'); // the font is in the page
 });
 
-test('the dithered arc covers the window in its own colours, below the top bar and never behind text', async ({ page }) => {
+test('the grainy waves cover the window in warm and blue, below the top bar and never behind text', async ({ page }) => {
   await startSim();
   await synced(7);
   await page.goto(base);
   await cdGone(page);
   const look = () => page.evaluate(() => {
-    const cv = document.getElementById('dither'), r = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
-    const colours = new Set(); let first = -1;
-    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { colours.add([d[i], d[i + 1], d[i + 2]].join()); if (first < 0) first = Math.floor(i / 4 / cv.width); }
-    // everything with words in it has something opaque between it and the arc
+    const cv = document.getElementById('waves'), r = cv.getBoundingClientRect(), c = cv.getContext('2d'), w = cv.width, h = cv.height;
+    let top = h, bottom = 0, warm = 0, blue = 0, rough = 0, lit = 0;
+    for (let t = 0; t < 300; t += 5) { // five minutes of drifting
+      mcWaves.at(t);
+      const d = c.getImageData(0, 0, w, h).data;
+      const a = d.findIndex((v, i) => i % 4 === 3 && v), z = d.findLastIndex((v, i) => i % 4 === 3 && v);
+      top = Math.min(top, Math.floor(a / 4 / w)); bottom = Math.max(bottom, Math.floor(z / 4 / w));
+      if (t) continue;
+      for (let i = 0; i < d.length - 4; i += 4) if (d[i + 3] > 60) {
+        lit++; if (d[i] > d[i + 2] + 40) warm++; if (d[i + 2] > d[i] + 40) blue++;
+        if (Math.abs(d[i + 3] - d[i + 7]) > 25) rough++; // the grain: neighbours differ
+      }
+    }
+    // everything with words in it has something opaque between it and the waves
     const solid = e => { for (; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$|transparent/.test(c.backgroundColor)) return true; } return false; };
     const bare = [...document.querySelectorAll('.top *, main *')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && !solid(e)).map(e => e.textContent);
-    return { covers: r.width >= innerWidth && r.height >= innerHeight, dot: r.width / cv.width, colours: [...colours].sort(), top: first * r.height / cv.height, bar: document.querySelector('.top').offsetHeight, bare };
+    const k = r.height / h;
+    return { covers: r.width >= innerWidth && r.height >= innerHeight, dot: r.width / w, top: top * k, bottom: (bottom + 1) * k, height: innerHeight, bar: document.querySelector('.top').offsetHeight, warm: warm / lit, blue: blue / lit, rough: rough / lit, bare };
   });
   for (const [width, height] of [[390, 844], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await look()).covers).toBe(true);
+    await expect.poll(() => page.evaluate(() => { const r = document.getElementById('waves').getBoundingClientRect(); return r.width >= innerWidth && r.width < innerWidth + 8 && r.height >= innerHeight; })).toBe(true);
     const l = await look();
-    expect(l.colours).toEqual(['232,56,44', '255,143,43', '255,240,220', '31,75,255']);
-    expect(Number.isInteger(l.dot)).toBe(true); // whole pixels, so the dots stay square
+    expect(l.covers).toBe(true);
+    expect(Number.isInteger(l.dot)).toBe(true); // whole pixels, so the grain stays crisp
     expect(l.top).toBeGreaterThanOrEqual(l.bar);
+    expect(l.bottom).toBeLessThan(l.height);
+    expect(l.warm).toBeGreaterThan(0.2);
+    expect(l.blue).toBeGreaterThan(0.2);
+    expect(l.rough).toBeGreaterThan(0.3);
     expect(l.bare).toEqual([]);
   }
   await page.fill('#q', 'nothing like it');
   await expect(page.locator('#empty')).toBeVisible();
   expect((await look()).bare).toEqual([]);
+});
+
+test('the waves drift, and stand still for the CD, a hidden tab, reduced motion and more contrast', async ({ page }) => {
+  await startSim();
+  await synced(7);
+  await page.goto(base);
+  await cdGone(page);
+  const moves = () => page.evaluate(async () => {
+    const cv = document.getElementById('waves'), wait = ms => new Promise(r => setTimeout(r, ms));
+    await wait(150); // whatever was already on its way
+    const a = cv.toDataURL(); await wait(1200); return cv.toDataURL() !== a;
+  });
+  expect(await moves()).toBe(true);
+  await page.evaluate(() => document.getElementById('cd').showModal());
+  expect(await moves()).toBe(false);
+  await page.evaluate(() => document.getElementById('cd').close());
+  expect(await moves()).toBe(true);
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }));
+  expect(await moves()).toBe(false);
+  await page.evaluate(() => { delete document.hidden; });
+  expect(await moves()).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await moves()).toBe(false);
+  await page.emulateMedia({ reducedMotion: 'no-preference', contrast: 'more' });
+  expect(await moves()).toBe(false);
+  await expect(page.locator('#waves')).toBeHidden();
+  await page.emulateMedia({ contrast: 'no-preference' });
+  expect(await moves()).toBe(true);
 });
 
 test('nothing sticks out, from a small phone to a narrow window', async ({ page }) => {

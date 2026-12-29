@@ -63,9 +63,9 @@ input::placeholder{color:var(--mut);opacity:1}
 .auto i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--txt)}
 .auto[aria-checked=true] i{background:var(--acc)}
 .auto[aria-checked=true] i::after{left:23px;background:var(--onacc)}
-/* the dithered arc behind the page: a small picture, painted once and scaled up in whole pixels */
-#dither{position:fixed;left:0;top:0;z-index:-1;pointer-events:none;image-rendering:pixelated}
-@media(prefers-contrast:more){#dither{display:none}}
+/* the grainy waves behind the page: a small picture, scaled up in whole pixels so the grain stays crisp */
+#waves{position:fixed;left:0;top:0;z-index:-1;pointer-events:none;image-rendering:pixelated}
+@media(prefers-contrast:more){#waves{display:none}}
 .mc3d{display:block;pointer-events:none}
 .mc3d.dim{opacity:.4}
 
@@ -202,7 +202,7 @@ body:has(#cd[open]) dialog:not(#cd){opacity:0} /* an open dialog waits underneat
 </style>
 </head>
 <body>
-<canvas id="dither" aria-hidden="true"></canvas>
+<canvas id="waves" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
 <symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.3l2.8 1.7"/></symbol>
@@ -320,26 +320,62 @@ function say(text,bad){const m=$('msg');hideMsg();m.className=bad?'bad':'';m.tex
 function button(cls,icon,text,fn,label){const b=el('button',cls);b.type='button';if(icon)b.append(ic(icon));if(text)b.append(el('span',null,text));
   if(label){b.setAttribute('aria-label',label);b.title=label}b.onclick=()=>fn(b);return b}
 
-/* ── the dithered arc ──
- * Five bands of colour that fade into each other through an 8x8 Bayer pattern. One canvas
- * pixel is one dot. It is painted when the window gets a new size and never moves. */
+/* ── the grainy waves ──
+ * Four thin curves that cross each other, each with one bright edge and a glow that fades away
+ * from it, seen through a fine grain. They drift slowly: ten paintings a second, and the browser
+ * does the heavy part (one stretched strip per column, one fill for the grain). They stand still
+ * with "reduce motion", in a hidden tab and while the CD spins. */
 (()=>{
-  const cv=$('dither'),c=cv.getContext('2d'),BANDS=[null,[31,75,255],[255,240,220],[255,143,43],[232,56,44],null];
-  const bayer=(x,y)=>{let v=0;for(let b=0;b<3;b++){const i=x>>b&1,j=y>>b&1;v=v*4+(i^j)*2+j}return (v+.5)/64};
-  let W=0,H=0;
-  function paint(){
+  const cv=$('waves'),c=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)'),contrast=matchMedia('(prefers-contrast: more)');
+  const BLUE=[31,75,255],CREAM=[255,240,220],ORANGE=[255,143,43],RED=[232,56,44];
+  const WARM=[RED,ORANGE,CREAM],COLD=[BLUE,BLUE,CREAM],RAMPS=[WARM,COLD,WARM,COLD]; // from faint to bright, one per curve
+  /* y: heights at even steps from left to right. glow: which side (1 = below). reach: how far.
+   * sway: how the curve moves, as [height, waves across the window, seconds per round, start]. */
+  const WAVES=[
+    {y:[.285,.250,.235,.243,.268,.305,.350,.383,.410],glow:1,reach:.080,sway:[[.026,.75,21,.4],[.012,1.4,13,2]],low:.03},
+    {y:[.310,.330,.348,.361,.369,.368,.352,.335,.318],glow:1,reach:.090,sway:[[.030,.6,-25,1.2],[.010,1.6,15,0]],low:.02},
+    {y:[.705,.738,.773,.808,.835,.851,.853,.838,.810],glow:-1,reach:.090,sway:[[.028,.7,19,3],[.012,1.3,-14,1]],low:0},
+    {y:[.890,.887,.884,.880,.877,.874,.872,.869,.867],glow:-1,reach:.060,sway:[[.016,.9,-22,2]],low:0}];
+  const TAU=Math.PI*2,FPS=10,TILE=256,STEP=4;
+  const at=(p,u)=>{const n=p.length-1,i=Math.min(n-1,Math.floor(u*n)),f=u*n-i,a=p[Math.max(0,i-1)],b=p[i],d=p[i+1],e=p[Math.min(n,i+2)];
+    return b+.5*f*(d-a+f*(2*a-5*b+4*d-e+f*(3*(b-d)+e-a)))};        // a smooth line through the heights
+  const sheet=(w,h,f)=>{const t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d'),m=g.createImageData(w,h);f(m.data);g.putImageData(m,0,0);return t};
+  /* the grain: every point keeps its own random share of the light. Always the same points, so it never flickers */
+  let seed=7;const rnd=()=>(seed=(seed*1664525+1013904223)>>>0)/4294967296;
+  const grain=c.createPattern(sheet(TILE,TILE,d=>{for(let i=3;i<d.length;i+=4)d[i]=255*Math.pow(rnd(),1.1)*.94}),'repeat');
+  /* the light of one curve from its edge (first) to nothing (last), one point wide */
+  const strip=(r,n,up)=>sheet(1,n,d=>{for(let i=0;i<n;i++){
+    const v=Math.pow(1-i/n,2)*r.length,k=Math.min(r.length-1,Math.floor(v)),f=v-Math.floor(v),a=r[Math.max(0,k-1)],b=r[k],o=(up?n-1-i:i)*4;
+    for(let j=0;j<3;j++)d[o+j]=v<1?r[0][j]:a[j]+(b[j]-a[j])*f;
+    d[o+3]=255*Math.min(1,v)}});
+  let W=0,H=0,nx=0,ny=0,base,first,strips;
+  function size(){
     const w=innerWidth,h=innerHeight;if(w===W&&h<=H)return; // a phone's address bar coming and going is not a new size
     W=w;H=h;
-    const dot=Math.max(6,Math.round(Math.min(w,h)/150)),nx=Math.ceil(w/dot),ny=Math.ceil(h/dot);
+    const dot=Math.max(1,Math.round(Math.min(w,h)/540));nx=Math.ceil(w/dot);ny=Math.ceil(h/dot);
     cv.width=nx;cv.height=ny;cv.style.width=nx*dot+'px';cv.style.height=ny*dot+'px';
-    const top=Math.max(.2,(document.querySelector('.top').offsetHeight+dot*3)/h),img=c.createImageData(nx,ny);
-    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-      const u=x/nx-.2,edge=top+(Math.sqrt(.06+u*u)-.245)*.8;          // level on the left, then falling to the right
-      const t=(y/ny-edge)/.56*5;if(t<=0||t>=5)continue;
-      const i=Math.floor(t),f=(t-i-.5)/.7+.5,k=BANDS[i+(f>bayer(x,y)?1:0)];if(!k)continue; // solid, then mixed, then solid
-      const o=(y*nx+x)*4;img.data[o]=k[0];img.data[o+1]=k[1];img.data[o+2]=k[2];img.data[o+3]=255}
-    c.putImageData(img,0,0)}
-  paint();addEventListener('resize',paint)})();
+    first=Math.max(.2,(document.querySelector('.top').offsetHeight+24)/h);
+    base=WAVES.map(k=>Float32Array.from({length:Math.ceil(nx/STEP)+1},(_,x)=>at(k.y,Math.min(1,x*STEP/(nx-1)))));
+    strips=WAVES.map((k,i)=>strip(RAMPS[i],Math.max(4,Math.round(k.reach*ny*1.15)),k.glow<0));
+    paint()}
+  let clock=0;                                                     // seconds of drifting so far
+  function paint(){
+    const scale=(.93-first)/.655*ny,off=(first-.235*(.93-first)/.655)*ny,edge=[];
+    c.globalCompositeOperation='source-over';c.clearRect(0,0,nx,ny);
+    for(let i=3;i>=0;i--){                                         // back to front
+      const k=WAVES[i],s=strips[i],n=s.height,e=edge[i]=new Float32Array(base[i].length);
+      for(let x=0;x<e.length;x++){
+        let y=base[i][x]+k.low;
+        for(const [a,f,t,p] of k.sway)y+=a*Math.sin(TAU*(f*x*STEP/nx+clock/t)+p);
+        e[x]=y=y*scale+off;
+        c.drawImage(s,x*STEP,k.glow>0?y:y-n,STEP,n)}}
+    c.globalCompositeOperation='destination-out';c.fillStyle=grain;c.fillRect(0,0,nx,ny);
+    c.globalCompositeOperation='source-over';c.lineWidth=1.25;c.globalAlpha=.8; // the bright edges run in front of every glow
+    for(let i=3;i>=0;i--){const e=edge[i];c.strokeStyle=`rgb(${RAMPS[i][RAMPS[i].length-1]})`;c.beginPath();for(let x=0;x<e.length;x++)c.lineTo(x*STEP,e[x]);c.stroke()}
+    c.globalAlpha=1}
+  size();addEventListener('resize',size);
+  window.mcWaves={at(t){clock=t;paint()}};                          // for the tests: the picture at a given second
+  setInterval(()=>{if(document.hidden||still.matches||cd.open||contrast.matches)return;clock+=1/FPS;paint()},1000/FPS)})();
 
 /* ── the turning cards ──
  * Each keeps one canvas for as long as its drive is around; three.js (below) spins a 3D card
