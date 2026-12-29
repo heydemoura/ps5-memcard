@@ -287,6 +287,50 @@ int main(void) {
     mc_import_result("10000000/CUSA00001/sdimg_PS4SAVE", "1a2b3c4d", 1, "");
     CHECK(strstr(call("GET", "/api/mc/status", NULL), "imported to guest"));
 
+    printf("7b. an import pauses auto backup, and the card never writes to the console\n");
+    CHECK(strstr(call("GET", "/api/mc/status", NULL), "\"enabled\":true,\"paused\":false")); /* on by default */
+    mc_import_begin();
+    CHECK(strstr(call("GET", "/api/mc/status", NULL), "\"enabled\":true,\"paused\":true"));
+    int64_t t7 = g_clock;
+    put(P("home/1a2b3c4d/savedata_prospero/PPSA01234/sdimg_IMPORTED"), "\x02imported", 9, t7);
+    g_clock += 50;
+    mc_tick();
+    CHECK(!there(P("usb0/memcard/1a2b3c4d/PPSA01234/sdimg_IMPORTED")));
+    /* A game closes during the import: its byte check has to wait, not get lost. */
+    snprintf(g_running, sizeof(g_running), "PPSA01234");
+    mc_tick();
+    put(P("home/1a2b3c4d/savedata_prospero/PPSA01234/sdimg_SAVE0001"), "\x02OTHER-USER", 11, t0);
+    g_running[0] = 0;
+    mc_tick();
+    g_clock += 50;
+    mc_tick();
+    CHECK(same(P("usb0/memcard/1a2b3c4d/PPSA01234/sdimg_SAVE0001"), "\x02other-user", 11));
+    /* Asking for a backup still works. */
+    call("POST", "/api/mc/backup?uid=1a2b3c4d&title=PPSA01234&save=sdimg_IMPORTED", NULL);
+    mc_tick();
+    CHECK(there(P("usb0/memcard/1a2b3c4d/PPSA01234/sdimg_IMPORTED")));
+    mc_import_end();
+    CHECK(strstr(call("GET", "/api/mc/status", NULL), "\"enabled\":true,\"paused\":false"));
+    g_clock += 50;
+    mc_tick();
+    CHECK(same(P("usb0/memcard/1a2b3c4d/PPSA01234/sdimg_SAVE0001"), "\x02OTHER-USER", 11));
+    /* The copy stays on the card when the save goes; nothing puts it back by itself. */
+    unlink(P("home/1a2b3c4d/savedata_prospero/PPSA01234/sdimg_IMPORTED"));
+    for (int i = 0; i < 5; i++) {
+        g_clock += 400;
+        mc_tick();
+    }
+    CHECK(there(P("usb0/memcard/1a2b3c4d/PPSA01234/sdimg_IMPORTED")));
+    CHECK(!there(P("home/1a2b3c4d/savedata_prospero/PPSA01234/sdimg_IMPORTED")));
+    call("POST", "/api/mc/delete?id=1a2b3c4d%2FPPSA01234%2Fsdimg_IMPORTED", NULL);
+    /* Off stays off: an import does not switch it on. */
+    call("POST", "/api/mc/settings", "{\"enabled\":false}");
+    mc_import_begin();
+    CHECK(strstr(call("GET", "/api/mc/status", NULL), "\"enabled\":false,\"paused\":false"));
+    mc_import_end();
+    CHECK(strstr(call("GET", "/api/mc/status", NULL), "\"enabled\":false,\"paused\":false"));
+    call("POST", "/api/mc/settings", "{\"enabled\":true}");
+
     printf("8. hostile references are refused\n");
     CHECK(mc_import_prepare("../../home/10000000", -1, 0, staged, sizeof(staged), title, sizeof(title),
                             err, sizeof(err)) < 0);

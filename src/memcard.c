@@ -140,6 +140,10 @@ static int g_pending_n, g_pending_cap;
 static mc_request_t g_queue[64];
 static int g_queue_n;
 
+/* Imports in progress. Automatic backup stands still while this is not 0; the
+ * setting itself is not touched, so a crash mid-import cannot leave it off. */
+static int g_importing;
+
 static mc_deep_t g_deep[16];
 static int g_deep_n;
 
@@ -1079,7 +1083,16 @@ static int publish(const char *tmp, const char *dst, int keep_previous) {
     return 0;
 }
 
-/* 0 = copied, 1 = the save changed while copying (try again later), -1 = error. */
+/* 1 while a save is being imported: no automatic copy may start. */
+static int auto_paused(void) {
+    pthread_mutex_lock(&g_st);
+    int paused = g_importing > 0;
+    pthread_mutex_unlock(&g_st);
+    return paused;
+}
+
+/* 0 = copied, 1 = the save changed while copying (try again later), -1 = error,
+ * 2 = automatic copy not started because an import is in progress. */
 static int backup_one(const mc_save_t *s, const mc_slot_t *slot, const mc_config_t *cfg, int manual,
                       char *err, size_t err_size) {
     const char *card = slot->path;
@@ -1108,6 +1121,12 @@ static int backup_one(const mc_save_t *s, const mc_slot_t *slot, const mc_config
     int have_space = g_env.space && g_env.space(root, &free_b, &total_b) == 0;
 
     pthread_mutex_lock(&g_io);
+    /* Checked with g_io held: mc_import_begin() takes it after raising the flag, so
+     * once that returns no automatic copy is running and none can start. */
+    if (!manual && auto_paused()) {
+        pthread_mutex_unlock(&g_io);
+        return 2;
+    }
     char dir[MC_PATH], dst[MC_PATH], tmp[MC_PATH + 16];
     if (snprintf(dir, sizeof(dir), "%s/%s/%s", card, s->uid, s->title) >= (int)sizeof(dir) ||
         snprintf(dst, sizeof(dst), "%s/%s", dir, s->name) >= (int)sizeof(dst) - 16) {
@@ -1262,7 +1281,7 @@ typedef struct {
 } mc_tally_t;
 
 /* many: more than one card is in use, so the log says which one. */
-static void run_backup(const mc_save_t *s, const mc_slot_t *slot, const mc_config_t *cfg, int manual,
+static int run_backup(const mc_save_t *s, const mc_slot_t *slot, const mc_config_t *cfg, int manual,
                        const char *running, mc_tally_t *tally, int many) {
     char key[200], label[400], err[256] = {0};
     card_key(slot->usb, s, key, sizeof(key));
@@ -1273,6 +1292,7 @@ static void run_backup(const mc_save_t *s, const mc_slot_t *slot, const mc_confi
         snprintf(label + strlen(label), 80, " -> %s", where);
     }
     int rc = backup_one(s, slot, cfg, manual, err, sizeof(err));
+    if (rc == 2) return rc; /* still pending, picked up again after the import */
     int64_t mono = now_mono();
     pthread_mutex_lock(&g_st);
     if (rc == 0) {
@@ -1308,6 +1328,18 @@ static void run_backup(const mc_save_t *s, const mc_slot_t *slot, const mc_confi
     } else {
         event_add("info", "%s: %s, will retry", label, err);
     }
+    return rc;
+}
+
+/* Compare the bytes of a title's saves once "due" has passed (g_st held). */
+static void deep_schedule(const char *title, int64_t due) {
+    int slot = -1;
+    for (int i = 0; i < g_deep_n; i++)
+        if (!strcmp(g_deep[i].title, title)) slot = i;
+    if (slot < 0 && g_deep_n < (int)(sizeof(g_deep) / sizeof(g_deep[0]))) slot = g_deep_n++;
+    if (slot < 0) return;
+    snprintf(g_deep[slot].title, sizeof(g_deep[slot].title), "%s", title);
+    g_deep[slot].due = due;
 }
 
 static int request_matches(const mc_request_t *r, const mc_save_t *s) {
@@ -1330,16 +1362,8 @@ void mc_tick(void) {
     if (g_env.running_title && !g_env.running_title(running, sizeof(running))) running[0] = 0;
     int64_t mono = now_mono(), wall = now_wall();
     pthread_mutex_lock(&g_st);
-    if (g_running[0] && strcmp(g_running, running) != 0) {
-        int slot = -1;
-        for (int i = 0; i < g_deep_n; i++)
-            if (!strcmp(g_deep[i].title, g_running)) slot = i;
-        if (slot < 0 && g_deep_n < (int)(sizeof(g_deep) / sizeof(g_deep[0]))) slot = g_deep_n++;
-        if (slot >= 0) {
-            snprintf(g_deep[slot].title, sizeof(g_deep[slot].title), "%s", g_running);
-            g_deep[slot].due = mono + cfg.settle_seconds;
-        }
-    }
+    if (g_running[0] && strcmp(g_running, running) != 0)
+        deep_schedule(g_running, mono + cfg.settle_seconds);
     snprintf(g_running, sizeof(g_running), "%s", running);
     mc_request_t queue[64];
     int queue_n = g_queue_n;
@@ -1474,10 +1498,16 @@ void mc_tick(void) {
             if (st == MC_SYNCED) {
                 /* Same size and time as the copy: after its game closed, compare the bytes too. */
                 if (deep && cfg.enabled && !handled) {
-                    if (!have_hash) have_hash = file_hash(s->path, &source_hash) == 0 ? 1 : -1;
-                    if (have_hash == 1 && source_hash != ix_hash) {
+                    int skipped = auto_paused();
+                    if (!skipped && !have_hash) have_hash = file_hash(s->path, &source_hash) == 0 ? 1 : -1;
+                    if (!skipped && have_hash == 1 && source_hash != ix_hash) {
                         mc_log("[memcard] %s changed without a new timestamp\n", key);
-                        run_backup(s, slot, &cfg, 0, running, &tally, many);
+                        skipped = run_backup(s, slot, &cfg, 0, running, &tally, many) == 2;
+                    }
+                    if (skipped) { /* an import is in progress: check again after it */
+                        pthread_mutex_lock(&g_st);
+                        deep_schedule(s->title, mono);
+                        pthread_mutex_unlock(&g_st);
                     }
                 }
                 card_synced[slot->usb]++;
@@ -1648,8 +1678,9 @@ static char *http_status(void) {
     }
     sb_printf(&sb, "],\"card\":{\"present\":%s,\"count\":%d,\"saves\":%d}", cards ? "true" : "false",
               cards, card_saves);
-    sb_printf(&sb, ",\"watcher\":{\"enabled\":%s,\"last_sweep\":%lld,\"running_title\":",
-              g_cfg.enabled ? "true" : "false", (long long)g_last_sweep);
+    sb_printf(&sb, ",\"watcher\":{\"enabled\":%s,\"paused\":%s,\"last_sweep\":%lld,\"running_title\":",
+              g_cfg.enabled ? "true" : "false", g_cfg.enabled && g_importing ? "true" : "false",
+              (long long)g_last_sweep);
     sb_str(&sb, running);
     sb_put(&sb, ",\"running_name\":");
     sb_str(&sb, running_name);
@@ -2131,7 +2162,27 @@ char *mc_http(const char *method, const char *url, const char *body) {
     return NULL;
 }
 
-/* ── Import staging ─────────────────────────────────────────────── */
+/* ── Import ─────────────────────────────────────────────────────── */
+
+void mc_import_begin(void) {
+    pthread_mutex_lock(&g_st);
+    int on = g_cfg.enabled;
+    g_importing++;
+    pthread_mutex_unlock(&g_st);
+    /* Let a copy that is already running finish. */
+    pthread_mutex_lock(&g_io);
+    pthread_mutex_unlock(&g_io);
+    if (on) mc_log("[memcard] auto backup paused for an import\n");
+}
+
+void mc_import_end(void) {
+    pthread_mutex_lock(&g_st);
+    if (g_importing > 0) g_importing--;
+    int resumed = g_cfg.enabled && !g_importing;
+    pthread_mutex_unlock(&g_st);
+    if (resumed) mc_log("[memcard] auto backup resumed\n");
+    mc_wake();
+}
 
 void mc_import_cleanup(void) {
     if (!g_env.stage_dir) return;

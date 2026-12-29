@@ -233,6 +233,7 @@ footer{text-align:center;color:var(--mut);font-family:var(--mono);font-size:12px
     <div class="opts" id="dPrevBox" hidden><label><input type="checkbox" id="dPrev"> use the previous copy instead of the latest</label></div>
     <div class="note bad" id="dWarn" hidden></div>
     <div class="note bad" id="dErr" hidden></div>
+    <div class="note" id="dAuto" hidden>Auto backup pauses during the import and goes back on by itself.</div>
     <div class="actions">
       <button class="btn sec" id="dCancel">CANCEL</button>
       <button class="btn pri" id="dGo" disabled>IMPORT ▸</button>
@@ -305,6 +306,7 @@ function renderStatus(s){
   const wt=$('watchText'), wb=$('watch'); wt.replaceChildren();
   if(!cs.length){wb.className='watch off';wt.append(el('b',null,'No memory card. '),drives().length?'None of the connected drives is in use as a card.':'Plug in a USB drive and it becomes the memory card.')}
   else if(!w.enabled){wb.className='watch';wt.append(el('b',null,'Automatic backup is off. '),'Saves are only copied when you ask.')}
+  else if(w.paused){wb.className='watch';wt.append(el('b',null,'Automatic backup is paused '),'while a save is imported. It goes back on by itself.')}
   else{wb.className='watch on';
     wt.append(el('b',null,'Watching '+w.console_saves+' saves'),(cs.length>1?' · '+cs.length+' cards':'')+' · checked '+ago(Math.max(0,s.now-w.last_sweep)));
     if(w.running_title)wt.append(' · playing ',el('b',null,w.running_name||w.running_title))}
@@ -481,7 +483,7 @@ function openImport(s){
   $('veil').classList.add('show')}
 function dlgRefresh(){
   const s=dlg.save, clash=dlg.uid&&consoleSaves.find(c=>c.uid===dlg.uid&&c.title_id===s.title_id&&c.save===s.save);
-  $('dWarn').hidden=!clash;
+  $('dWarn').hidden=!clash;$('dAuto').hidden=!(status&&status.watcher.enabled);
   if(clash)$('dWarn').textContent=`${dlg.user} already has this save (${when(clash.mtime)}). Importing replaces it.`;
   $('dGo').disabled=!dlg.uid||dlg.busy;$('dGo').textContent=dlg.busy?'IMPORTING…':clash?'REPLACE & IMPORT ▸':'IMPORT ▸'}
 function closeImport(){if(dlg&&dlg.busy)return;$('veil').classList.remove('show');dlg=null}
@@ -491,7 +493,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeImport()});
 $('dGo').onclick=async()=>{
   if(!dlg||!dlg.uid||dlg.busy)return;
   dlg.busy=true;dlgRefresh();$('dErr').hidden=true;$('dCancel').disabled=true;
-  const s=dlg.save;
+  const s=dlg.save;setTimeout(poll,300); // show the pause on the status line right away
   try{const r=await post(`/api/mc/import?usb=${s.usb}&id=${encodeURIComponent(s.id)}&uid=${encodeURIComponent(dlg.uid)}${$('dPrev').checked?'&previous=1':''}`);
     note(`imported ${s.title_name||s.title_id} to ${dlg.user}`+(r.warning?' ('+r.warning+')':''),'p');
     dlg.busy=false;$('dCancel').disabled=false;closeImport();refreshAll()}

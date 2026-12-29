@@ -185,6 +185,47 @@ test('importing over an existing save asks first, and the previous copy can be r
   expect(fs.readFileSync(save).equals(original)).toBe(true);
 });
 
+test('auto backup is on from the start, pauses during an import and goes back on', async ({ page }) => {
+  await startSim(['--import-ms', '6000']);
+  expect(fs.existsSync(path.join(root, 'data/config.json'))).toBe(false); // nothing configured yet
+  expect((await api('/api/mc/settings')).settings.enabled).toBe(true);
+  await fast();
+  await synced(7);
+  await page.goto(base);
+  await page.locator('.game', { hasText: 'Stellar Blade' }).getByRole('button', { name: 'IMPORT' }).click();
+  await page.locator('#dUsers button', { hasText: 'heyde' }).click();
+  await expect(page.locator('#dAuto')).toBeVisible();
+  await shot(page, 'import-pause-dialog.png');
+  await page.click('#dGo');
+  await expect(page.locator('#watchText')).toContainText('Automatic backup is paused');
+  await shot(page, 'import-paused.png');
+  // a save that changes meanwhile waits for the import to end
+  const rel = '10000000/PPSA02530/sdimg_RETURNAL0000';
+  fs.writeFileSync(home('10000000/savedata_prospero/PPSA02530/sdimg_RETURNAL0000'), '\x02changed during the import');
+  await page.waitForTimeout(3500);
+  expect((await api('/api/mc/status')).watcher.paused).toBe(true);
+  expect(fs.readFileSync(card(rel)).toString('latin1')).not.toContain('changed during');
+  await expect(page.locator('#veil')).toBeHidden({ timeout: 15000 });
+  const w = (await api('/api/mc/status')).watcher;
+  expect([w.enabled, w.paused]).toEqual([true, false]);
+  await expect(page.locator('#watchText')).toContainText('Watching');
+  await expect.poll(() => fs.readFileSync(card(rel)).toString('latin1'), { timeout: 30000 }).toContain('changed during');
+});
+
+test('an import that is refused does not leave auto backup paused, and off stays off', async () => {
+  await startSim();
+  await synced(7);
+  const id = encodeURIComponent('1b2c3d4e/PPSA08338/sdimg_STELLAR0000');
+  await post('/sim/running?title=PPSA08338');
+  expect((await post(`/api/mc/import?id=${id}&uid=10000000`)).error).toContain('running');
+  expect((await post(`/api/mc/import?id=${id}&uid=nobody`)).error).toBeTruthy();
+  await expect.poll(async () => (await api('/api/mc/status')).watcher.paused).toBe(false);
+  await post('/sim/running?title=');
+  await post('/api/mc/settings', { enabled: false });
+  expect((await post(`/api/mc/import?id=${id}&uid=10000000`)).ok).toBe(true);
+  expect((await api('/api/mc/status')).watcher.enabled).toBe(false);
+});
+
 test('importing the save of a running game is refused', async ({ page }) => {
   await startSim();
   await synced(7);
