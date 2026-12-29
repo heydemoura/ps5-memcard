@@ -213,7 +213,13 @@ and browser tests only), PS4 saves, and moving a card between two consoles.
 
 ## Credits
 
-Garlic SaveMgr by earthonion and contributors. Upstream ships without a license
-file; `src/main.c` and `src/CMP/` are their work, adapted here. three.js
-(`vendor/`) is MIT licensed. Rubik is by The Rubik Project Authors, under the SIL Open
-Font License.
+Built on [Garlic SaveMgr](https://github.com/earthonion/garlic-savemgr) by earthonion
+and contributors (GPL-3.0): `src/main.c` and `src/CMP/` are their work, adapted here.
+
+Also included: three.js (`vendor/`, MIT), Rubik by The Rubik Project Authors (SIL Open
+Font License), miniz (MIT) and SQLite (public domain).
+
+## License
+
+[GPL-3.0](LICENSE), the same as Garlic SaveMgr. The parts listed above keep their own
+licenses.
