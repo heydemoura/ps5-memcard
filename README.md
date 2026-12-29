@@ -158,7 +158,8 @@ renders both files again with `tools/make-sprites.cjs`; do that after changing
 `src/card3d.js`. If three.js cannot load at all, the page shows a flat drawing.
 
 The rest of the page is kept light: it loads nothing from outside the console (the
-font is inside the page), has no blurred see-through panels and no moving background,
+font is inside the page), has no blurred see-through panels and no moving background
+(the dithered arc is one small canvas, painted once per window size),
 and the only CSS animation is the CD, which exists only while something is copied.
 
 ## Build

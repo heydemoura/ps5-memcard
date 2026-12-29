@@ -63,6 +63,9 @@ input::placeholder{color:var(--mut);opacity:1}
 .auto i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--txt)}
 .auto[aria-checked=true] i{background:var(--acc)}
 .auto[aria-checked=true] i::after{left:23px;background:var(--onacc)}
+/* the dithered arc behind the page: a small picture, painted once and scaled up in whole pixels */
+#dither{position:fixed;left:0;top:0;z-index:-1;pointer-events:none;image-rendering:pixelated}
+@media(prefers-contrast:more){#dither{display:none}}
 .mc3d{display:block;pointer-events:none}
 .mc3d.dim{opacity:.4}
 
@@ -92,7 +95,7 @@ main{width:min(var(--w),calc(100vw - 48px));margin:0 auto;padding:20px 0 64px}
 .acts .btn.icon:hover{color:var(--txt)}
 .acts .btn.arm{background:var(--err);color:var(--onerr)}
 .acts:has(.arm) .btn:not(.arm){display:none}
-.empty{padding:56px 20px;text-align:center}
+.empty{padding:56px 20px;text-align:center;background:linear-gradient(#191a1f,#121317 120px);box-shadow:var(--up);border-radius:26px}
 .empty b{font-size:20px;font-weight:600}
 .empty p{color:var(--mut)}
 
@@ -199,6 +202,7 @@ body:has(#cd[open]) dialog:not(#cd){opacity:0} /* an open dialog waits underneat
 </style>
 </head>
 <body>
+<canvas id="dither" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
 <symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.3l2.8 1.7"/></symbol>
@@ -315,6 +319,27 @@ function say(text,bad){const m=$('msg');hideMsg();m.className=bad?'bad':'';m.tex
 
 function button(cls,icon,text,fn,label){const b=el('button',cls);b.type='button';if(icon)b.append(ic(icon));if(text)b.append(el('span',null,text));
   if(label){b.setAttribute('aria-label',label);b.title=label}b.onclick=()=>fn(b);return b}
+
+/* ── the dithered arc ──
+ * Five bands of colour that fade into each other through an 8x8 Bayer pattern. One canvas
+ * pixel is one dot. It is painted when the window gets a new size and never moves. */
+(()=>{
+  const cv=$('dither'),c=cv.getContext('2d'),BANDS=[null,[31,75,255],[255,240,220],[255,143,43],[232,56,44],null];
+  const bayer=(x,y)=>{let v=0;for(let b=0;b<3;b++){const i=x>>b&1,j=y>>b&1;v=v*4+(i^j)*2+j}return (v+.5)/64};
+  let W=0,H=0;
+  function paint(){
+    const w=innerWidth,h=innerHeight;if(w===W&&h<=H)return; // a phone's address bar coming and going is not a new size
+    W=w;H=h;
+    const dot=Math.max(6,Math.round(Math.min(w,h)/150)),nx=Math.ceil(w/dot),ny=Math.ceil(h/dot);
+    cv.width=nx;cv.height=ny;cv.style.width=nx*dot+'px';cv.style.height=ny*dot+'px';
+    const top=Math.max(.2,(document.querySelector('.top').offsetHeight+dot*3)/h),img=c.createImageData(nx,ny);
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+      const u=x/nx-.2,edge=top+(Math.sqrt(.06+u*u)-.245)*.8;          // level on the left, then falling to the right
+      const t=(y/ny-edge)/.56*5;if(t<=0||t>=5)continue;
+      const i=Math.floor(t),f=(t-i-.5)/.7+.5,k=BANDS[i+(f>bayer(x,y)?1:0)];if(!k)continue; // solid, then mixed, then solid
+      const o=(y*nx+x)*4;img.data[o]=k[0];img.data[o+1]=k[1];img.data[o+2]=k[2];img.data[o+3]=255}
+    c.putImageData(img,0,0)}
+  paint();addEventListener('resize',paint)})();
 
 /* ── the turning cards ──
  * Each keeps one canvas for as long as its drive is around; three.js (below) spins a 3D card

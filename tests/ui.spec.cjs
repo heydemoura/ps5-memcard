@@ -702,6 +702,34 @@ test('the page stays light: nothing from outside the console, no blur, no animat
   expect(await page.evaluate(() => document.fonts.check('16px Rubik') && [...document.fonts].map(f => f.status).join())).toBe('loaded'); // the font is in the page
 });
 
+test('the dithered arc covers the window in its own colours, below the top bar and never behind text', async ({ page }) => {
+  await startSim();
+  await synced(7);
+  await page.goto(base);
+  await cdGone(page);
+  const look = () => page.evaluate(() => {
+    const cv = document.getElementById('dither'), r = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    const colours = new Set(); let first = -1;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { colours.add([d[i], d[i + 1], d[i + 2]].join()); if (first < 0) first = Math.floor(i / 4 / cv.width); }
+    // everything with words in it has something opaque between it and the arc
+    const solid = e => { for (; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$|transparent/.test(c.backgroundColor)) return true; } return false; };
+    const bare = [...document.querySelectorAll('.top *, main *')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && !solid(e)).map(e => e.textContent);
+    return { covers: r.width >= innerWidth && r.height >= innerHeight, dot: r.width / cv.width, colours: [...colours].sort(), top: first * r.height / cv.height, bar: document.querySelector('.top').offsetHeight, bare };
+  });
+  for (const [width, height] of [[390, 844], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await look()).covers).toBe(true);
+    const l = await look();
+    expect(l.colours).toEqual(['232,56,44', '255,143,43', '255,240,220', '31,75,255']);
+    expect(Number.isInteger(l.dot)).toBe(true); // whole pixels, so the dots stay square
+    expect(l.top).toBeGreaterThanOrEqual(l.bar);
+    expect(l.bare).toEqual([]);
+  }
+  await page.fill('#q', 'nothing like it');
+  await expect(page.locator('#empty')).toBeVisible();
+  expect((await look()).bare).toEqual([]);
+});
+
 test('nothing sticks out, from a small phone to a narrow window', async ({ page }) => {
   await startSim();
   await synced(7);
