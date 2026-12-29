@@ -166,7 +166,7 @@ something is copied.
 
 ## Build
 
-Needs the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) and a host
+Needs the [PS5 Payload SDK v0.50](https://github.com/ps5-payload-dev/sdk/releases/tag/v0.50) and a host
 clang/lld.
 
 ```sh
