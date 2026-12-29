@@ -413,16 +413,17 @@ function saveRow(s){
   const r=el('div','sv'),t=el('div'),m=el('small'),a=el('div','acts'),name=(s.title_name||s.title_id)+', '+saveLabel(s),many=everyCard();
   r.dataset.save=s.key;if(s.usb!=null)r.dataset.usb=s.usb;
   t.append(el('b',null,saveLabel(s)),m);
-  m.append(el('span',null,fmt(s.size)+', '),el('span',null,when(s.mtime)));
+  const facts=[fmt(s.size),when(s.mtime)]; // each one stays whole when the line breaks
   if(side==='card'){
-    if(many)m.append(el('span',null,', on '+cardName(s.usb)));
-    if(s.format==='folder')m.append(el('span',null,', decrypted folder'));
+    if(many)facts.push('on '+cardName(s.usb));
+    if(s.format==='folder')facts.push('decrypted folder');
     const st=el('div','states');st.append(stateTag(ON_CARD,s.state));
     const imp=button('btn'+(ON_CARD[s.state][2]?' pri':''),'toconsole','Import',()=>openImport(s),`Import ${name} to the console`),del=deleteButton(s,name);
     imp.dataset.f=s.key+'#i';del.dataset.f=s.key+'#d';a.append(imp,del);r.append(t,st,a)}
   else{
     const b=button('btn'+(s.state==='pending'||s.state==='missing'?' pri':''),'tocard','Back up',()=>backup({uid:s.uid,title:s.title_id,save:s.save}),'Back up '+name);
     b.disabled=!cards().length;b.dataset.f=s.key+'#b';a.append(b);r.append(t,consoleStates(s),a)}
+  m.append(...facts.map((f,i)=>el('span',null,f+(i<facts.length-1?', ':''))));
   return r}
 function deleteButton(s,name){
   return button('btn icon del','trash','',async b=>{
